@@ -43,7 +43,14 @@
 #define WEAR_LEVELING_LOGICAL_SIZE 65536
 #define WEAR_LEVELING_BACKING_SIZE (WEAR_LEVELING_LOGICAL_SIZE * 4)
 
-    #define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH = 25
+// Values are assigned by split_transaction_ids.h; never auto-number these IDs.
+#define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH, BK_SPLIT_TRANSACTION_RESERVED_30
+
+// Keep both the transaction layout and shared-memory layout identical when
+// optional modules such as bk_led_matrix are added on only one half.
+#ifndef SPLIT_MODS_ENABLE
+#    define SPLIT_MODS_ENABLE
+#endif
 
 #if defined(POINTING_DEVICE_DRIVER_pmw3360) || defined(POINTING_DEVICE_DRIVER_digitizer) || defined(POINTING_DEVICE_DRIVER_cirque_pinnacle_spi)
     #define BK_HAS_POINTING_DEVICE 1
@@ -54,10 +61,4 @@
 #endif
 #ifndef SPLIT_LED_STATE_ENABLE
 #define SPLIT_LED_STATE_ENABLE
-#endif
-
-// required for duckModule, enabled here for RPC message 
-// between models enabled or not (for bk_split_flash)
-#ifndef SPLIT_MODS_ENABLE
-#    define SPLIT_MODS_ENABLE
 #endif

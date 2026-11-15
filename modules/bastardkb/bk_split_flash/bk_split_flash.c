@@ -26,6 +26,34 @@ ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 1);
 // Transaction id value from the generated serial_transaction_id enum.
 #define BK_SPLIT_FLASH_TRANSACTION PUT_BK_SPLIT_FLASH
 
+// This is deliberately independent of bk_phase: the gate must close before the
+// first matrix scan, remain closed between chunks and during retries, and open
+// only at a deliberate terminal/no-clone decision.
+static bool bk_traffic_gate_armed;
+
+bool __real_transport_master(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]);
+bool __real_transaction_rpc_exec(int8_t transaction_id, uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer);
+
+// transport_master() runs QMK's periodic core sync even when no keys change.
+// Suppress the whole call while cloning instead of overriding the strong
+// transport_master_if_connected() implementation in split_util.c.
+bool __wrap_transport_master(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]) {
+    if (bk_traffic_gate_armed) {
+        return true;
+    }
+    return __real_transport_master(master_matrix, slave_matrix);
+}
+
+// Argos, bk_led_matrix and lcd can bypass transactions_master() and issue RPCs
+// directly. Block that second path too. The clone uses
+// transport_execute_transaction() directly and is intentionally not wrapped.
+bool __wrap_transaction_rpc_exec(int8_t transaction_id, uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
+    if (bk_traffic_gate_armed) {
+        return false;
+    }
+    return __real_transaction_rpc_exec(transaction_id, initiator2target_buffer_size, initiator2target_buffer, target2initiator_buffer_size, target2initiator_buffer);
+}
+
 // The image streamed to the secondary: [XIP_BASE, __flash_binary_end). In
 // RP2040_FLASH_TIMECRIT.ld `__flash_binary_start` is flash1's origin (XIP_BASE,
 // 0x10000000) and `__flash_binary_end` the end of the load region.
@@ -563,6 +591,10 @@ static void __no_inline_not_in_flash_func(bk_split_flash_commit)(void) {
 }
 
 void keyboard_post_init_bk_split_flash(void) {
+    // keyboard_task() scans the matrix before housekeeping. Arm now so that
+    // neither that first scan nor an early community-module RPC can use the
+    // old peer's transaction table before the clone trigger is evaluated.
+    bk_traffic_gate_armed = is_keyboard_master();
     bk_split_flash_register_transaction();
 }
 
@@ -704,10 +736,14 @@ static void bk_trigger_marker(bool triggered) {
     }
 }
 
-// Terminal state of the one-shot stream: stop and never re-run.
+// Terminal state of the one-shot stream: stop and never re-run. Reopen normal
+// sync on both success and failure so an error cannot disable split sync until
+// reset. Mixed-firmware normal sync is still not guaranteed; a failed clone is
+// retried after reboot because its fingerprint is deliberately not persisted.
 static void bk_stream_finish(bool success) {
-    bk_phase = BK_STREAM_IDLE;
-    bk_done  = true;
+    bk_phase             = BK_STREAM_IDLE;
+    bk_done              = true;
+    bk_traffic_gate_armed = false;
 #ifdef RGB_MATRIX_ENABLE
     bk_indicator_begin(success ? BK_INDICATOR_SUCCESS : BK_INDICATOR_FAILURE);
 #else
@@ -754,6 +790,8 @@ static void bk_commit_marker(bool ok, const char *action, const char *reason) {
 }
 
 static void bk_stream_start(void) {
+    // Keep this explicit even though post-init normally armed the gate already.
+    bk_traffic_gate_armed = true;
     bk_image_len   = (uint32_t)(__flash_binary_end - __flash_binary_start);
     bk_image_boot2 = bk_boot2_checksum(__flash_binary_start);
     bk_chunk_count = (bk_image_len + BK_SPLIT_FLASH_CHUNK_DATA - 1) / BK_SPLIT_FLASH_CHUNK_DATA;
@@ -986,7 +1024,9 @@ void housekeeping_task_bk_split_flash(void) {
             bk_probe_start_ms = timer_read32();
             bk_probe_at_ms    = timer_read32();
         } else {
-            bk_done = true;
+            // No clone is pending: promptly restore normal split traffic.
+            bk_traffic_gate_armed = false;
+            bk_done               = true;
         }
     }
 
