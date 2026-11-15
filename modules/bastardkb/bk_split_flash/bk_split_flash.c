@@ -4,6 +4,7 @@
 
 #include "debug.h"
 #include "timer.h"
+#include "wait.h"
 #include "keyboard.h"
 #include "transactions.h"
 #include "crc.h"
@@ -754,10 +755,10 @@ static void bk_stream_finish(bool success) {
 // Three distinct markers per run. `transport` covers the link (the slave's
 // rolling CRC-32 of the bytes it received vs. the master's CRC-32 of the bytes it
 // sent), `flash` covers the staging slot (the CRC-32 of the staging read-back vs.
-// that same expected value), and `commit` is the step-4 verdict. A failing
-// `flash` marker with a passing `transport` marker is unambiguously a flash-write
-// bug; a failing `commit` marker with the first two passing isolates the
-// bootability/commit path.
+// that same expected value), and `commit` is the step-4 verdict. A `flash`
+// marker with reason=crc isolates a staging/read-back mismatch; reason=tx means
+// the VERIFY response was lost and says nothing about the flash contents. A
+// failing `commit` marker with the first two passing isolates the commit path.
 static void bk_transport_marker(bool ok, const char *reason, uint32_t slave_crc) {
     uint32_t own_crc = bk_crc32_finalize(bk_sent_crc);
 
@@ -809,6 +810,20 @@ static void bk_stream_start(void) {
         bk_probe_start_ms = timer_read32();
         bk_probe_at_ms    = bk_probe_start_ms;
     }
+}
+
+// REPORT and VERIFY do not change the slave's stream state. Retry a lost
+// response a few times before abandoning an otherwise complete transfer.
+static bool bk_control_transaction(bk_split_flash_m2s_t *m2s, bk_split_flash_s2m_t *s2m) {
+    for (uint8_t attempt = 0; attempt <= BK_SPLIT_FLASH_CONTROL_RETRIES; attempt++) {
+        if (transport_execute_transaction(BK_SPLIT_FLASH_TRANSACTION, m2s, sizeof(*m2s), s2m, sizeof(*s2m))) {
+            return true;
+        }
+        if (attempt < BK_SPLIT_FLASH_CONTROL_RETRIES) {
+            wait_ms(BK_SPLIT_FLASH_CONTROL_RETRY_MS);
+        }
+    }
+    return false;
 }
 
 static void bk_stream_step(void) {
@@ -931,7 +946,7 @@ static void bk_stream_step(void) {
         case BK_STREAM_REPORT: {
             m2s.seq = BK_SPLIT_FLASH_SEQ_REPORT;
 
-            bool     ok        = transport_execute_transaction(BK_SPLIT_FLASH_TRANSACTION, &m2s, sizeof(m2s), &s2m, sizeof(s2m));
+            bool     ok        = bk_control_transaction(&m2s, &s2m);
             uint32_t own_crc   = bk_crc32_finalize(bk_sent_crc);
             uint32_t slave_crc = ok ? s2m.ack : 0;
             if (ok && slave_crc == own_crc) {
@@ -947,7 +962,7 @@ static void bk_stream_step(void) {
         case BK_STREAM_VERIFY: {
             m2s.seq = BK_SPLIT_FLASH_SEQ_VERIFY;
 
-            bool     ok       = transport_execute_transaction(BK_SPLIT_FLASH_TRANSACTION, &m2s, sizeof(m2s), &s2m, sizeof(s2m));
+            bool     ok       = bk_control_transaction(&m2s, &s2m);
             uint32_t own_crc  = bk_crc32_finalize(bk_sent_crc);
             uint32_t readback = ok ? s2m.ack : 0;
             if (ok && readback == own_crc) {

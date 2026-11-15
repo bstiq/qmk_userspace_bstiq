@@ -85,6 +85,12 @@ bool bk_split_flash_receiving(void);
 #define BK_SPLIT_FLASH_PROBE_RETRY_MS 100
 #define BK_SPLIT_FLASH_PROBE_TIMEOUT_MS 15000
 
+// REPORT and VERIFY are read-only, so a lost response can be retried safely.
+// Give the serial target a short recovery window between attempts. COMMIT is
+// deliberately not retried: its response could be lost after it was accepted.
+#define BK_SPLIT_FLASH_CONTROL_RETRIES 3
+#define BK_SPLIT_FLASH_CONTROL_RETRY_MS 20
+
 // During the active data stream, temporary keyboard unresponsiveness is allowed;
 // bound each master-loop burst so USB and recovery work still get service.
 #define BK_SPLIT_FLASH_DATA_BURST_CHUNKS 8
