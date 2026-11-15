@@ -55,3 +55,9 @@
 #ifndef SPLIT_LED_STATE_ENABLE
 #define SPLIT_LED_STATE_ENABLE
 #endif
+
+// required for duckModule, enabled here for RPC message 
+// between models enabled or not (for bk_split_flash)
+#ifndef SPLIT_MODS_ENABLE
+#    define SPLIT_MODS_ENABLE
+#endif
