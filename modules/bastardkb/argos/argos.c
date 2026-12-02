@@ -42,6 +42,10 @@
 #include "bk_pointing_device.h"
 #endif
 
+#ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
+#include "bk_coach.h"
+#endif
+
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 
 // Magic position for keycode execution
@@ -406,6 +410,13 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
         }
 
 #endif // BK_HAS_POINTING_DEVICE
+
+#ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
+        case argos_id_coach: {
+            send_data = bk_coach_dispatch_command(command_id, command_data);
+            break;
+        }
+#endif // COMMUNITY_MODULE_BK_COACH_ENABLE
 
         default:
             return false;

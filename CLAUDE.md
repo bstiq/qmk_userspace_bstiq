@@ -9,8 +9,14 @@ from the moment the user gives a prompt to final handoff.
 
 - **Repo type**: QMK userspace (C firmware, custom modules, keymaps)
 - **Build tool**: `qmk compile` / `compile_all_keymaps.sh`
+  - From the Windows-side session, compile through WSL:
+    `wsl.exe -d Ubuntu -- bash -lc "cd ~/qmk_userspace_private && qmk compile -kb <kb> -km <km>"`
+  - QMK firmware checkout is `~/bastardkb-qmk`; `.build/*.map` there confirms what got linked
+  - Don't run `python3` from the Bash tool (it hangs); `modules/bastardkb/.git` is broken, run git from the repo root
 - **Active work**: `plans/` directory holds phase plans per feature
-- **Memory backend**: Engram (`mem_save`, `mem_search`, `mem_context`)
+- **Memory backend**: Engram (`mem_save`, `mem_search`, `mem_context`).
+  If the `mem_*` tools are not available in the session, use Claude's file memory instead
+  (same triggers, same content) and say so once — don't block on it.
 
 ---
 

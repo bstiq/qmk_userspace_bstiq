@@ -1,5 +1,6 @@
 {
     "modules": [
+        "bastardkb/bk_coach",
         "bastardkb/bk_pointing_device",
         "bastardkb/argos",
         "bastardkb/bk_led_matrix"
