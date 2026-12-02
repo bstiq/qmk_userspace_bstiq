@@ -45,7 +45,8 @@ enum argos_command_id {
     argos_id_set_axis_invert                           = 0x18, // legacy
     argos_id_set_dragscroll_dpi                        = 0x19, // legacy
     argos_id_term_config                           = 0x1A, // sub-command
-    argos_id_coach                                     = 0x1B, // sub-command, see bk_coach.h
+    // 0x1B reserved for the duck module
+    argos_id_coach                                     = 0x1C, // sub-command, see bk_coach.h
 };
 
 enum argos_command_term_id {

@@ -1,9 +1,10 @@
 # Coach: webapp handoff (key presses)
 
 How the webapp reads coach stats from the keyboard over raw HID. This first version
-covers only **key presses**. The other reads (layer time, layer triggers, pointer mode
-time, combos, macros, reset) are defined in
-`modules/bastardkb/bk_coach/bk_coach.h` and will be documented later.
+covers only **key presses**. Layer time and layer triggers are in
+[webapp-handoff-layers.md](webapp-handoff-layers.md). The other reads (pointer mode
+time, combos, macros) are defined in `modules/bastardkb/bk_coach/bk_coach.h` and will
+be documented later.
 
 ## Transport
 
@@ -21,7 +22,7 @@ The webapp sees three version numbers. Only the Argos one decides whether coach 
 | Version | Value now | How to read it | What it means |
 |---|---|---|---|
 | VIA protocol | `0x000D` | send `[0x01]`, reply bytes `[1..2]` (u16) | Stock QMK VIA. It tells you nothing about coach. |
-| Argos protocol | `0x0008` | send `[0x90, 0x01]`, reply bytes `[2..3]` (u16) | BastardKB's protocol on top of VIA. Coach (`0x1B`) first appeared in **0x0008**. |
+| Argos protocol | `0x0008` | send `[0x90, 0x01]`, reply bytes `[2..3]` (u16) | BastardKB's protocol on top of VIA. Coach (`0x1C`) first appeared in **0x0008**. |
 | QMK keycodes | `0.0.8` | same Argos reply, bytes `[8..10]` | Keycode table version, for the keymap editor. Coach doesn't use it. |
 
 Coach has no version number of its own. It ships inside an Argos protocol version.
@@ -40,7 +41,7 @@ Every coach request has this shape:
 
 ```
 [0] 0x90   Argos prefix
-[1] 0x1B   argos_id_coach
+[1] 0x1C   argos_id_coach
 [2] sub    coach sub-command
 [3..] payload
 ```
@@ -56,7 +57,7 @@ Reads the press count for **one key**, given by its **matrix position**.
 | Byte | Value |
 |---|---|
 | 0 | `0x90` |
-| 1 | `0x1B` |
+| 1 | `0x1C` |
 | 2 | `0x01` |
 | 3 | matrix row |
 | 4 | matrix col |
@@ -66,7 +67,7 @@ Reads the press count for **one key**, given by its **matrix position**.
 
 | Byte | Value |
 |---|---|
-| 0..2 | `0x90 0x1B 0x01` (echoed) |
+| 0..2 | `0x90 0x1C 0x01` (echoed) |
 | 3 | matrix row (echoed) |
 | 4 | matrix col (echoed) |
 | 5..8 | press count, u32 big-endian |
@@ -95,7 +96,7 @@ If the position is outside the matrix, the count is `0`; there's no error.
 ### Example (TypeScript, WebHID)
 
 ```ts
-const ARGOS = 0x90, COACH = 0x1b, GET_KEY_PRESSES = 0x01;
+const ARGOS = 0x90, COACH = 0x1c, GET_KEY_PRESSES = 0x01;
 
 async function getKeyPresses(dev: HIDDevice, row: number, col: number): Promise<number> {
   const req = new Uint8Array(32);
@@ -123,7 +124,7 @@ async function getKeyPresses(dev: HIDDevice, row: number, col: number): Promise<
 
 - An **unknown coach sub-command gets no reply at all**: Argos takes the packet but
   sends nothing back. Always use a timeout.
-- An unknown top-level command, or `0x1B` on firmware without coach, gets a reply with
+- An unknown top-level command, or `0x1C` on firmware without coach, gets a reply with
   byte `[0] = 0xFF`.
 - VIA and the Argos app use the same HID interface. Don't run them at the same time as
   the webapp, or replies can get mixed up.
