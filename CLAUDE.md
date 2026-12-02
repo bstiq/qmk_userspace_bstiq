@@ -1,0 +1,132 @@
+# QMK Userspace — Claude Work Harness
+
+This file defines the mandatory process Claude follows for every task in this repository,
+from the moment the user gives a prompt to final handoff.
+
+---
+
+## Project Context
+
+- **Repo type**: QMK userspace (C firmware, custom modules, keymaps)
+- **Build tool**: `qmk compile` / `compile_all_keymaps.sh`
+- **Active work**: `plans/` directory holds phase plans per feature
+- **Memory backend**: Engram (`mem_save`, `mem_search`, `mem_context`)
+
+---
+
+## Work Structure (mandatory — follow in order)
+
+### Phase 0 — Recall Prior Context
+
+Before writing a single line of code or analysis:
+
+1. Call `mem_context` — recent session history
+2. Call `mem_search` with keywords from the user's prompt — check for prior decisions, bugs, conventions
+3. If a relevant plan file exists in `plans/`, read it
+4. Note any conflicts between memory and current file state; trust the files, update stale memories
+
+### Phase 1 — Clarify Before Acting
+
+If ANY of the following are true, **stop and ask** (use `AskUserQuestion`):
+
+- The request is ambiguous (which keymap? which layer? which module?)
+- There are two or more reasonable approaches with different tradeoffs
+- The scope isn't clear (is this a prototype or production path?)
+- QMK-specific: target keyboard/MCU not obvious from context
+
+Do NOT ask about things you can determine from reading the code or plans.
+One round of questions max — batch them together.
+
+### Phase 2 — Explicit Plan
+
+Before touching any file:
+
+1. Write out the plan as a numbered list in your response:
+   - Files to create or modify
+   - Functions/structures to add or change
+   - QMK hooks or callbacks involved
+   - Any EEPROM / persistent storage implications
+   - Build/compile impact (new source files need `rules.mk` or `CMakeLists`)
+2. If the plan has real tradeoffs or uncertainty, surface them
+3. **Wait for user confirmation** before proceeding unless they explicitly said "just do it" or similar
+
+### Phase 3 — Implementation
+
+Follow these QMK-specific conventions:
+
+- New modules go under `modules/` with their own `rules.mk` and header
+- Argos hooks: register in the appropriate `argos_*` callback
+- No EEPROM reads/writes unless explicitly in the plan
+- No `printf` / `uprintf` left in production paths — use `#ifdef CONSOLE_ENABLE`
+- Keep `keyboard_post_init_user` / `process_record_user` clean; delegate to module functions
+- After each logical chunk (not each line), mentally check: does this compile? does it match the spec?
+
+### Phase 4 — Build Verification
+
+After implementation, before declaring done:
+
+1. If the change touches a keymap: mentally trace `compile_all_keymaps.sh` — will it build?
+2. Check that any new `.c` file is listed in `rules.mk` or `CMakeLists.txt`
+3. Check for missing `#include`s, mismatched types, uninitialized structs
+4. If you can run `qmk compile`, do it and fix errors before handoff
+
+### Phase 5 — Final Re-read and Compare
+
+1. Re-read the relevant plan file (e.g. `plans/coach/phase1.md`)
+2. Re-read every file you modified
+3. Compare against the plan line by line:
+   - Every requirement addressed?
+   - Anything added that wasn't asked for? (remove it or flag it)
+   - Any TODO or placeholder left in? (resolve or explicitly call out)
+4. If the diff is large, state the summary of changes made vs. the plan
+
+### Phase 6 — Handoff
+
+End every session with:
+
+1. `mem_session_summary` — required, see global CLAUDE.md format
+2. A short message to the user:
+   - What was done
+   - What's next (reference the plan file + next phase if applicable)
+   - Any open questions or risks to flag
+
+---
+
+## Per-Phase Retrospective (mandatory — end of every phase)
+
+After completing each phase, before moving to the next, briefly evaluate:
+
+> **Went well**: What worked? Was the phase fast, clear, complete?
+> **Went poorly**: Was anything unclear, skipped, slow, or wrong?
+> **Harness change needed?**: If a step was wasteful, missing, or wrong — say so explicitly.
+
+If a harness change is warranted:
+1. State the proposed change in your response (one sentence)
+2. If the user agrees (or doesn't object), **edit this CLAUDE.md in the same session**
+3. Save the change to memory: `mem_save` with `topic_key: harness/process-feedback`
+
+The goal: the harness improves continuously. Every session makes it slightly better than the last.
+
+---
+
+## Session-Level Retrospective
+
+At session close, before `mem_session_summary`, also ask:
+
+> "Did this process work well overall? Was any phase skipped, rushed, or redundant?"
+
+Capture any process improvements in `mem_save` with `topic_key: harness/process-feedback`
+and update this file if a change was agreed on during the session.
+
+---
+
+## QMK Quick Reference
+
+| Thing | Where |
+|---|---|
+| Keymaps | `keyboards/*/keymaps/*/keymap.c` |
+| Custom modules | `modules/` |
+| Shared user code | `users/` |
+| Build all keymaps | `./compile_all_keymaps.sh` |
+| Active feature plans | `plans/` |
+| Argos integration | `modules/argos/` (hook points) |
