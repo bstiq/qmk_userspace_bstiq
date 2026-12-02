@@ -167,7 +167,8 @@ void housekeeping_task_bk_coach(void) {
             bk_coach_time_add(&coach_stats.layer_time[coach_last_layer], elapsed);
         }
 #if COACH_POINTER_MODE_COUNT > 0
-        if (coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
+        // MODE_NORMAL is the default pointer mode: its time is not tracked.
+        if (coach_last_pointer_mode > MODE_NORMAL && coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
             bk_coach_time_add(&coach_stats.pointer_mode_time[coach_last_pointer_mode], elapsed);
         }
 #endif
@@ -191,10 +192,16 @@ void housekeeping_task_bk_coach(void) {
 #if COACH_POINTER_MODE_COUNT > 0
     uint8_t mode = bkpd_mode_get_active_id();
     if (mode != coach_last_pointer_mode) {
-        if (coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
+        // Count entries into non-normal modes. The first tick after boot
+        // (coach_last_pointer_mode == UINT8_MAX) is not an entry.
+        if (coach_last_pointer_mode != UINT8_MAX && mode > MODE_NORMAL && mode < COACH_POINTER_MODE_COUNT) {
+            coach_stats.pointer_mode_triggers[mode]++;
+            COACH_LOG("coach: pointer mode %u triggers=%lu\n", mode, (unsigned long)coach_stats.pointer_mode_triggers[mode]);
+        }
+        if (coach_last_pointer_mode > MODE_NORMAL && coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
             COACH_LOG("coach: pointer mode %u -> %u, mode %u total=" BK_COACH_TIME_FMT "\n", coach_last_pointer_mode, mode, coach_last_pointer_mode, BK_COACH_TIME_ARGS(coach_stats.pointer_mode_time[coach_last_pointer_mode]));
         } else {
-            COACH_LOG("coach: pointer mode -> %u\n", mode);
+            COACH_LOG("coach: pointer mode %u -> %u\n", coach_last_pointer_mode, mode);
         }
         coach_last_pointer_mode = mode;
     }
@@ -285,6 +292,17 @@ bool bk_coach_dispatch_command(uint8_t *command_id, uint8_t *command_data) {
             if (payload[0] < COACH_LAYER_COUNT) {
                 count = coach_stats.layer_triggers[payload[0]];
             }
+            bk_coach_put_u32(&payload[1], count);
+            break;
+        }
+        case argos_id_coach_get_pointer_mode_trigger: {
+            // payload[0] = pointer mode index, left in place as an echo
+            uint32_t count = 0;
+#if COACH_POINTER_MODE_COUNT > 0
+            if (payload[0] < COACH_POINTER_MODE_COUNT) {
+                count = coach_stats.pointer_mode_triggers[payload[0]];
+            }
+#endif
             bk_coach_put_u32(&payload[1], count);
             break;
         }

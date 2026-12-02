@@ -45,7 +45,8 @@ typedef struct {
     bk_coach_time_t layer_time[COACH_LAYER_COUNT];         // active time on each (highest) layer; [0] unused, base layer is not timed
     uint32_t        layer_triggers[COACH_LAYER_COUNT];     // times each layer became the highest active layer; [0] unused
 #if COACH_POINTER_MODE_COUNT > 0
-    bk_coach_time_t pointer_mode_time[COACH_POINTER_MODE_COUNT]; // active time in each pointer mode
+    bk_coach_time_t pointer_mode_time[COACH_POINTER_MODE_COUNT];     // active time in each pointer mode; [MODE_NORMAL] unused, normal mode is not timed
+    uint32_t        pointer_mode_triggers[COACH_POINTER_MODE_COUNT]; // times each pointer mode became active; [MODE_NORMAL] unused
 #endif
 #if COACH_COMBO_COUNT > 0
     uint16_t combo_triggers[COACH_COMBO_COUNT];
@@ -75,18 +76,19 @@ typedef struct {
 //   response payload[0]    = index (echoed), payload[1..2] = uint16 count
 //            (count is 0 for an out-of-range index)
 //
-// Layer trigger read:
-//   request  payload[0]    = layer index
+// Trigger reads (layer, pointer mode):
+//   request  payload[0]    = layer / pointer mode index
 //   response payload[0]    = index (echoed), payload[1..4] = uint32 count
 //            (count is 0 for an out-of-range index)
 enum argos_coach_command_id {
-    argos_id_coach_get_key_presses       = 0x01, // u32, single key (row, col)
-    argos_id_coach_get_layer_time        = 0x02, // single layer
-    argos_id_coach_get_pointer_mode_time = 0x03, // single pointer mode
-    argos_id_coach_get_combo_trigger     = 0x04, // u16, single combo
-    argos_id_coach_get_macro_trigger     = 0x05, // u16, single macro
-    argos_id_coach_reset                 = 0x06,
-    argos_id_coach_get_layer_trigger     = 0x07, // u32, single layer
+    argos_id_coach_get_key_presses          = 0x01, // u32, single key (row, col)
+    argos_id_coach_get_layer_time           = 0x02, // single layer
+    argos_id_coach_get_pointer_mode_time    = 0x03, // single pointer mode
+    argos_id_coach_get_combo_trigger        = 0x04, // u16, single combo
+    argos_id_coach_get_macro_trigger        = 0x05, // u16, single macro
+    argos_id_coach_reset                    = 0x06,
+    argos_id_coach_get_layer_trigger        = 0x07, // u32, single layer
+    argos_id_coach_get_pointer_mode_trigger = 0x08, // u32, single pointer mode
 };
 
 const coach_stats_t *bk_coach_stats_get(void);

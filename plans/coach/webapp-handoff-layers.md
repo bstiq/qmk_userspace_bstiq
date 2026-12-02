@@ -136,7 +136,7 @@ If the index is out of range, the count is 0.
 ## Reset (sub `0x06`)
 
 Send `[0x90, 0x1C, 0x06]`. This clears **all** coach stats, not only the layer ones:
-layers, plus per-key press counts, pointer-mode times, combo counts and macro counts. You
+layers, plus per-key press counts, pointer-mode times and triggers, combo counts and macro counts. You
 can't reset one stat on its own. The reply is the request echoed back. Ask the user to
 confirm before sending it.
 
