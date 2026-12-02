@@ -35,6 +35,8 @@ Maybe start with non-per-hour at first, and then later add the hour system... al
 
 Some things also don't need to be stored per hour, like layer useage and repartition, trackball useage. Does ANYTHING need to be stored per hour? WMP maybe...... that's it?
 
+> **Superseded (phase 2):** the rotating window and the "book 20× and loop" idea below are **not** to be built. QMK's wear leveling already covers wear (≈ 520 years in the worst case with the current config, see `phase2_eeprom_analysis.md`). Rotating slots inside the EEPROM doesn't reduce wear. Phase 2 persists totals only; see `phase2_data.md`. Per-hour data is out of scope for phase 2.
+
 - Stored in eeprom, on a rotating 100 hours window. Reserve a chunk of memory for it, then write slowly on it.
 - have to find a way to point to "latest", as when we reach the end we loop --> pointer
 - in its own module
