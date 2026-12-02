@@ -23,9 +23,6 @@
 
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 0); // 1.1.0 for pointing_device_task
 
-// Argos raw HID packets are 32 bytes: prefix, command id, sub-command, payload.
-#define COACH_HID_PAYLOAD_SIZE 29
-
 static coach_stats_t coach_stats;
 
 static uint32_t coach_last_input_ms;
@@ -121,6 +118,35 @@ report_mouse_t pointing_device_task_bk_coach(report_mouse_t mouse_report) {
 // Timers
 // ---------------------------------------------------------------------------
 
+// Adds elapsed ms, carrying into seconds / minutes / hours. Divisions only run
+// when a unit actually overflows, so a normal 1-2 ms tick is a compare and an add.
+static void bk_coach_time_add(bk_coach_time_t *t, uint32_t ms) {
+    uint32_t total_ms = t->ms + ms;
+    if (total_ms < 1000) {
+        t->ms = total_ms;
+        return;
+    }
+    t->ms = total_ms % 1000;
+
+    uint32_t total_s = t->seconds + total_ms / 1000;
+    t->seconds       = total_s % 60;
+    if (total_s < 60) {
+        return;
+    }
+
+    uint32_t total_min = t->minutes + total_s / 60;
+    t->minutes         = total_min % 60;
+    if (total_min < 60) {
+        return;
+    }
+
+    uint32_t hours = (uint32_t)t->hours + total_min / 60;
+    t->hours       = hours > BK_COACH_TIME_HOURS_MAX ? BK_COACH_TIME_HOURS_MAX : hours;
+}
+
+#define BK_COACH_TIME_FMT "%luh%02um%02us%03ums"
+#define BK_COACH_TIME_ARGS(t) (unsigned long)(t).hours, (unsigned)(t).minutes, (unsigned)(t).seconds, (unsigned)(t).ms
+
 void housekeeping_task_bk_coach(void) {
     // Layer state and pointer mode only exist on the USB half.
     if (!is_keyboard_master()) {
@@ -138,19 +164,25 @@ void housekeeping_task_bk_coach(void) {
     if (bk_coach_is_active()) {
         // Layer 0 is the base layer: its time is not tracked.
         if (coach_last_layer > 0 && coach_last_layer < COACH_LAYER_COUNT) {
-            coach_stats.layer_ms[coach_last_layer] += elapsed;
+            bk_coach_time_add(&coach_stats.layer_time[coach_last_layer], elapsed);
         }
 #if COACH_POINTER_MODE_COUNT > 0
         if (coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
-            coach_stats.pointer_mode_ms[coach_last_pointer_mode] += elapsed;
+            bk_coach_time_add(&coach_stats.pointer_mode_time[coach_last_pointer_mode], elapsed);
         }
 #endif
     }
 
     uint8_t layer = get_highest_layer(layer_state | default_layer_state);
     if (layer != coach_last_layer) {
+        // Count entries into non-base layers. The first tick after boot
+        // (coach_last_layer == UINT8_MAX) is not an entry.
+        if (coach_last_layer != UINT8_MAX && layer > 0 && layer < COACH_LAYER_COUNT) {
+            coach_stats.layer_triggers[layer]++;
+            COACH_LOG("coach: layer %u triggers=%lu\n", layer, (unsigned long)coach_stats.layer_triggers[layer]);
+        }
         if (coach_last_layer > 0 && coach_last_layer < COACH_LAYER_COUNT) {
-            COACH_LOG("coach: layer %u -> %u, layer %u total=%lums\n", coach_last_layer, layer, coach_last_layer, (unsigned long)coach_stats.layer_ms[coach_last_layer]);
+            COACH_LOG("coach: layer %u -> %u, layer %u total=" BK_COACH_TIME_FMT "\n", coach_last_layer, layer, coach_last_layer, BK_COACH_TIME_ARGS(coach_stats.layer_time[coach_last_layer]));
         } else {
             COACH_LOG("coach: layer %u -> %u\n", coach_last_layer, layer);
         }
@@ -160,7 +192,7 @@ void housekeeping_task_bk_coach(void) {
     uint8_t mode = bkpd_mode_get_active_id();
     if (mode != coach_last_pointer_mode) {
         if (coach_last_pointer_mode < COACH_POINTER_MODE_COUNT) {
-            COACH_LOG("coach: pointer mode %u -> %u, mode %u total=%lums\n", coach_last_pointer_mode, mode, coach_last_pointer_mode, (unsigned long)coach_stats.pointer_mode_ms[coach_last_pointer_mode]);
+            COACH_LOG("coach: pointer mode %u -> %u, mode %u total=" BK_COACH_TIME_FMT "\n", coach_last_pointer_mode, mode, coach_last_pointer_mode, BK_COACH_TIME_ARGS(coach_stats.pointer_mode_time[coach_last_pointer_mode]));
         } else {
             COACH_LOG("coach: pointer mode -> %u\n", mode);
         }
@@ -200,15 +232,19 @@ static void bk_coach_put_u32(uint8_t *dst, uint32_t value) {
     dst[3] = value & 0xFF;
 }
 
-// Writes as many entries from offset as fit; payload[0] = entries written.
-static void bk_coach_fill_u32(uint8_t *payload, const uint32_t *values, uint16_t count) {
-    uint16_t offset = (payload[0] << 8) | payload[1];
-    uint8_t  n      = 0;
-    while (offset + n < count && 1 + (n + 1) * 4 <= COACH_HID_PAYLOAD_SIZE) {
-        bk_coach_put_u32(&payload[1 + n * 4], values[offset + n]);
-        n++;
+// Writes one time entry after the echoed index; zeros when time is NULL.
+static void bk_coach_put_time(uint8_t *payload, const bk_coach_time_t *time) {
+    bk_coach_time_t t = {0};
+    if (time != NULL) {
+        t = *time;
     }
-    payload[0] = n;
+    bk_coach_put_u16(&payload[1], t.ms);
+    payload[3]          = t.seconds;
+    payload[4]          = t.minutes;
+    const uint32_t hours = t.hours;
+    payload[5]          = (hours >> 16) & 0xFF;
+    payload[6]          = (hours >> 8) & 0xFF;
+    payload[7]          = hours & 0xFF;
 }
 
 // Called by Argos with command_id pointing at argos_id_coach.
@@ -219,19 +255,39 @@ bool bk_coach_dispatch_command(uint8_t *command_id, uint8_t *command_data) {
     uint8_t *payload = &command_data[1];
 
     switch (sub) {
-        case argos_id_coach_get_key_presses:
-            bk_coach_fill_u32(payload, &coach_stats.key_presses[0][0], COACH_KEY_COUNT);
+        case argos_id_coach_get_key_presses: {
+            // payload[0] = matrix row, payload[1] = matrix col, left in place as an echo
+            uint32_t count = 0;
+            if (payload[0] < MATRIX_ROWS && payload[1] < MATRIX_COLS) {
+                count = coach_stats.key_presses[payload[0]][payload[1]];
+            }
+            bk_coach_put_u32(&payload[2], count);
             break;
-        case argos_id_coach_get_layer_ms:
-            bk_coach_fill_u32(payload, coach_stats.layer_ms, COACH_LAYER_COUNT);
+        }
+        case argos_id_coach_get_layer_time:
+            // payload[0] = layer index, left in place as an echo
+            bk_coach_put_time(payload, payload[0] < COACH_LAYER_COUNT ? &coach_stats.layer_time[payload[0]] : NULL);
             break;
-        case argos_id_coach_get_pointer_mode_ms:
+        case argos_id_coach_get_pointer_mode_time: {
+            // payload[0] = pointer mode index, left in place as an echo
+            const bk_coach_time_t *time = NULL;
 #if COACH_POINTER_MODE_COUNT > 0
-            bk_coach_fill_u32(payload, coach_stats.pointer_mode_ms, COACH_POINTER_MODE_COUNT);
-#else
-            payload[0] = 0;
+            if (payload[0] < COACH_POINTER_MODE_COUNT) {
+                time = &coach_stats.pointer_mode_time[payload[0]];
+            }
 #endif
+            bk_coach_put_time(payload, time);
             break;
+        }
+        case argos_id_coach_get_layer_trigger: {
+            // payload[0] = layer index, left in place as an echo
+            uint32_t count = 0;
+            if (payload[0] < COACH_LAYER_COUNT) {
+                count = coach_stats.layer_triggers[payload[0]];
+            }
+            bk_coach_put_u32(&payload[1], count);
+            break;
+        }
         case argos_id_coach_get_combo_trigger: {
             // payload[0] = combo index, left in place as an echo
             uint16_t count = 0;
