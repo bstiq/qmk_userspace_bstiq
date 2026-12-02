@@ -18,7 +18,11 @@
 
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
 #    include "bk_pointing_modes.h"
-#    define COACH_POINTER_MODE_COUNT MODE_LAST
+// Must be a literal: MODE_LAST is an enum constant, which the preprocessor
+// evaluates as 0, so `#if COACH_POINTER_MODE_COUNT > 0` would drop all
+// pointer mode tracking. The assert keeps it in sync with the enum.
+#    define COACH_POINTER_MODE_COUNT 14
+_Static_assert(COACH_POINTER_MODE_COUNT == MODE_LAST, "COACH_POINTER_MODE_COUNT must match MODE_LAST");
 #else
 #    define COACH_POINTER_MODE_COUNT 0
 #endif
