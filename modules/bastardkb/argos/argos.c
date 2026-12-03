@@ -413,7 +413,7 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
 
 #ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
         case argos_id_coach: {
-            send_data = bk_coach_dispatch_command(command_id, command_data);
+            send_data = bk_coach_dispatch_command(command_data);
             break;
         }
 #endif // COMMUNITY_MODULE_BK_COACH_ENABLE

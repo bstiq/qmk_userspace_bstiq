@@ -12,6 +12,7 @@ from the moment the user gives a prompt to final handoff.
   - From the Windows-side session, compile through WSL:
     `wsl.exe -d Ubuntu -- bash -lc "cd ~/qmk_userspace_private && qmk compile -kb <kb> -km <km>"`
   - QMK firmware checkout is `~/bastardkb-qmk`; `.build/*.map` there confirms what got linked
+  - `$` in commands sent through `wsl.exe` from Git Bash gets mangled: put multi-step checks in a script under the scratchpad and run `wsl.exe -d Ubuntu -- bash -l /mnt/c/.../script.sh` from PowerShell
   - Don't run `python3` from the Bash tool (it hangs); `modules/bastardkb/.git` is broken, run git from the repo root
 - **Active work**: `plans/` directory holds phase plans per feature
 - **Memory backend**: Engram (`mem_save`, `mem_search`, `mem_context`).
@@ -63,9 +64,26 @@ Follow these QMK-specific conventions:
 - New modules go under `modules/` with their own `rules.mk` and header
 - Argos hooks: register in the appropriate `argos_*` callback
 - No EEPROM reads/writes unless explicitly in the plan
-- No `printf` / `uprintf` left in production paths — use `#ifdef CONSOLE_ENABLE`
+- Debug logs: call `uprintf` directly. QMK compiles it out (`-DNO_PRINT`) when `CONSOLE_ENABLE` is off, so add no `#ifdef CONSOLE_ENABLE` and no `*_LOG` wrapper macro
 - Keep `keyboard_post_init_user` / `process_record_user` clean; delegate to module functions
+- Follow **Code Style** below from the first draft. Don't write it complex and simplify it later
 - After each logical chunk (not each line), mentally check: does this compile? does it match the spec?
+
+### Code Style (the user's taste — write it this way the first time)
+
+The user prefers the simplest code a human can read top to bottom. Before handing off, apply Occam's razor and DRY: if something can be deleted without losing behaviour, delete it.
+
+- **No alias macros.** Use the existing defines directly (`DYNAMIC_KEYMAP_LAYER_COUNT`, `DYNAMIC_KEYMAP_MACRO_COUNT`, `ARGOS_COMBO_ENTRIES`, `MODE_LAST`, …). Don't write `#define FOO_LAYER_COUNT DYNAMIC_KEYMAP_LAYER_COUNT`.
+- **Assume Argos is enabled.** Include `argos.h` unconditionally; no `#ifdef COMMUNITY_MODULE_ARGOS_ENABLE` fallbacks or `COUNT 0` variants.
+- **Gate optional modules on the module itself**, e.g. `#ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE`, once per spot. Don't build "count > 0" macros, literal copies of enum values, or `_Static_assert`s to keep them in sync. (Enum constants can't be used in `#if` anyway.)
+- **No small typed serializers** (`put_u8` / `put_u16` / `put_u32` / `put_time`). For HID replies, have the `switch` pick a value and its size, then write it big-endian once, after the switch.
+- **Plain types over clever packing.** Prefer `uint32_t seconds` + `uint16_t ms` to bitfield structs with carry logic. Group per-item data into one small struct (e.g. `{seconds, ms, triggers}`) instead of parallel arrays.
+- **One function for repeated logic.** If two blocks run the same algorithm (layer tracking vs pointer-mode tracking), write it once and call it twice.
+- **Keep internals private.** State and stats structs live as `static` in the `.c`. The header holds only what other modules call (command enum, dispatch function). No getters nobody calls, no unused parameters.
+- **Don't write code that does nothing.** No `memset` of statics (they start at zero), no init hooks that only set defaults, no sentinel values (`UINT8_MAX`) to special-case one boot tick, no `is_active()` one-liner helpers used once.
+- **Keep checks that protect memory** (array bounds on HID indexes, matrix positions, keycode ranges). Drop checks on values that are always in range.
+- **Short comments that explain why**, not what. A wire-format table in the header beats a paragraph per case.
+- **Wire-format changes are the user's call.** Simplifying is good, but ask before changing what the webapp receives. Update the docs only if asked.
 
 ### Phase 4 — Build Verification
 
