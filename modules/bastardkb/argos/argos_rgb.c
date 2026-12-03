@@ -188,4 +188,42 @@ void argos_rgb_get_led_at_position(argos_rgb_t *entry, uint8_t layer, uint8_t in
     *entry             = argos_rgb_entries[baseIndex + index + offset];
 }
 
-#endif
+// Idle timeout. Runs on the master only: brightness and on/off reach the other half via RGB_MATRIX_SPLIT.
+static enum { LEDS_AWAKE, LEDS_DIMMED, LEDS_OFF } leds_state;
+static uint8_t awake_val; // brightness before dimming
+
+static void argos_rgb_wake(void) {
+    rgb_matrix_sethsv_noeeprom(rgb_matrix_get_hue(), rgb_matrix_get_sat(), awake_val);
+    if (leds_state == LEDS_OFF) {
+        rgb_matrix_enable_noeeprom();
+    }
+    leds_state = LEDS_AWAKE;
+}
+
+void housekeeping_task_argos(void) {
+    if (!is_keyboard_master()) {
+        return;
+    }
+    const uint32_t idle = last_input_activity_elapsed();
+
+    if (idle > ARGOS_LED_OFF_MS) {
+        if (leds_state == LEDS_DIMMED) {
+            rgb_matrix_disable_noeeprom();
+            leds_state = LEDS_OFF;
+        }
+    }
+    else if(idle > ARGOS_LED_DIM_MS){
+        if(leds_state == LEDS_AWAKE) {
+            awake_val = rgb_matrix_get_val();
+            rgb_matrix_sethsv_noeeprom(rgb_matrix_get_hue(), rgb_matrix_get_sat(), awake_val / 2);
+            leds_state = LEDS_DIMMED;
+        }
+    }
+    else{
+        if(leds_state != LEDS_AWAKE){
+            argos_rgb_wake();
+        }
+    }
+}
+
+#endif // end of RGBLIGHT_ENABLE || RGB_MATRIX_ENABLE

@@ -12,7 +12,7 @@
 // A break is a gap between two inputs of at least COACH_BREAK_MIN_MS. Gaps of
 // COACH_BREAK_MAX_MS or more mean the user was away, not on a break.
 #ifndef COACH_BREAK_MIN_MS
-#    define COACH_BREAK_MIN_MS 60000 // 1 minute, for testing
+#    define COACH_BREAK_MIN_MS 300000 // 5 minutes
 #endif
 #ifndef COACH_BREAK_MAX_MS
 #    define COACH_BREAK_MAX_MS 7200000 // 2 hours

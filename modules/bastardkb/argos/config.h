@@ -62,3 +62,11 @@
 #ifndef SPLIT_LED_STATE_ENABLE
 #define SPLIT_LED_STATE_ENABLE
 #endif
+
+// RGB matrix idle timeout: dim to half brightness, then off. Any input restores it.
+#ifndef ARGOS_LED_DIM_MS
+#    define ARGOS_LED_DIM_MS 300000 // 5 min
+#endif
+#ifndef ARGOS_LED_OFF_MS
+#    define ARGOS_LED_OFF_MS 1800000 // 30 min
+#endif
