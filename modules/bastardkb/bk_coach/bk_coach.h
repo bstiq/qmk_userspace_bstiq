@@ -12,8 +12,8 @@
 //
 //   sub                        request       reply
 //   get_key_presses            [row, col]    [row, col, u32 count]
-//   get_layer_time             [layer]       [layer, u32 seconds, u16 ms]
-//   get_pointer_mode_time      [mode]        [mode, u32 seconds, u16 ms]
+//   get_layer_time             [layer]       [layer, u32 seconds]
+//   get_pointer_mode_time      [mode]        [mode, u32 seconds]
 //   get_combo_trigger          [combo]       [combo, u16 count]
 //   get_macro_trigger          [macro]       [macro, u16 count]
 //   reset                      []            []

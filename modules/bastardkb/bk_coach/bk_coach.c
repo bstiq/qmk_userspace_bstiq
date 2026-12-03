@@ -151,7 +151,7 @@ void suspend_wakeup_init_bk_coach(void) {
 
 bool bk_coach_dispatch_command(uint8_t *data) {
     const uint8_t i     = data[1];  // index, echoed back untouched
-    uint64_t      value = 0;        // reply value, written big-endian after the index
+    uint32_t      value = 0;        // reply value, written big-endian after the index
     uint8_t       size  = 4;        // reply value size in bytes
     uint8_t      *out   = &data[2]; // where the reply value goes
 
@@ -162,11 +162,10 @@ bool bk_coach_dispatch_command(uint8_t *data) {
             }
             out = &data[3];
             break;
-        case argos_id_coach_get_layer_time: // u32 seconds then u16 ms, i.e. one 6-byte value
+        case argos_id_coach_get_layer_time:
             if (i < DYNAMIC_KEYMAP_LAYER_COUNT) {
-                value = (uint64_t)coach.layers[i].seconds << 16 | coach.layers[i].ms;
+                value = coach.layers[i].seconds;
             }
-            size = 6;
             break;
         case argos_id_coach_get_layer_trigger:
             if (i < DYNAMIC_KEYMAP_LAYER_COUNT) {
@@ -176,10 +175,9 @@ bool bk_coach_dispatch_command(uint8_t *data) {
         case argos_id_coach_get_pointer_mode_time:
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
             if (i < MODE_LAST) {
-                value = (uint64_t)coach.pointer_modes[i].seconds << 16 | coach.pointer_modes[i].ms;
+                value = coach.pointer_modes[i].seconds;
             }
 #endif
-            size = 6;
             break;
         case argos_id_coach_get_pointer_mode_trigger:
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
