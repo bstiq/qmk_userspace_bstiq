@@ -10,6 +10,8 @@
 // The reply reuses the request: the index is echoed, then the value follows,
 // big-endian. An out-of-range index replies 0.
 // Layer 0 and pointer mode 0 (normal) are never timed or counted.
+// After set_pip_mode(1), the keyboard pushes layer_changed unsolicited whenever
+// the highest active layer changes: [layer], one byte.
 enum argos_coach_command_id {
     argos_id_coach_get_key_presses          = 0x01,
     argos_id_coach_get_layer_time           = 0x02,
@@ -20,6 +22,8 @@ enum argos_coach_command_id {
     argos_id_coach_get_layer_trigger        = 0x07,
     argos_id_coach_get_pointer_mode_trigger = 0x08,
     argos_id_coach_get_breaks               = 0x09,
+    argos_id_coach_set_pip_mode             = 0x0A,
+    argos_id_coach_layer_changed            = 0x0B,
 };
 
 // data[0] is the sub-command. Returns true when the reply should be sent.

@@ -8,6 +8,9 @@
 #include "dynamic_keymap.h"
 #include "argos.h"
 #include "argos_combo.h"
+#include "raw_hid.h"
+#include "usb_descriptor.h"
+#include "usb_main.h"
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
 #    include "bk_pointing_modes.h"
 #endif
@@ -43,6 +46,11 @@ static uint8_t  coach_layer;      // highest layer on the previous tick
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
 static uint8_t coach_pointer_mode; // pointer mode on the previous tick
 #endif
+
+// PiP: the host's Visualize window gets layer changes pushed while it is open.
+static bool    pip_enabled;
+static bool    pip_push_pending; // first push after enabling goes out even if nothing changed
+static uint8_t pip_sent_layer;
 
 // Records the gap since the last input as a break, if it is long enough to be
 // one and short enough not to be the user going away.
@@ -134,6 +142,24 @@ static void bk_coach_track(const char *name, coach_usage_t *usage, uint8_t count
     }
 }
 
+// Runs from housekeeping, after every layer hook has returned, so it sends the
+// final state and collapses bursts. A skipped push is retried on the next tick.
+static void bk_coach_push_layers(void) {
+    if (!pip_enabled || (!pip_push_pending && coach_layer == pip_sent_layer)) {
+        return;
+    }
+    // Skip while the host hasn't collected the previous report: raw_hid_send
+    // would otherwise block the main loop for up to 100 ms once the queue fills.
+    if (usbGetTransmitStatusI(&USB_DRIVER, RAW_IN_EPNUM)) {
+        return;
+    }
+    // Only layer state ever leaves the keyboard, never keys: no keylogging over raw HID.
+    uint8_t report[RAW_EPSIZE] = {ARGOS_CMD_PREFIX, argos_id_coach, argos_id_coach_layer_changed, coach_layer};
+    raw_hid_send(report, sizeof(report));
+    pip_sent_layer   = coach_layer;
+    pip_push_pending = false;
+}
+
 void housekeeping_task_bk_coach(void) {
     // Layer state and pointer mode only exist on the USB half.
     if (!is_keyboard_master()) {
@@ -149,6 +175,8 @@ void housekeeping_task_bk_coach(void) {
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
     bk_coach_track("pointer mode", coach.pointer_modes, MODE_LAST, &coach_pointer_mode, bkpd_mode_get_active_id(), active_ms);
 #endif
+
+    bk_coach_push_layers();
 }
 
 void suspend_power_down_bk_coach(void) {
@@ -162,6 +190,15 @@ void suspend_power_down_bk_coach(void) {
 void suspend_wakeup_init_bk_coach(void) {
     // Do not attribute the time spent asleep to the next tick.
     coach_last_tick = timer_read32();
+}
+
+void notify_usb_device_state_change_kb(struct usb_device_state usb_device_state) {
+    // A USB reset means the host has to opt in again. Suspend (a separate
+    // state) leaves PiP on: pushes are just skipped while nobody reads.
+    if (usb_device_state.configure_state == USB_DEVICE_STATE_INIT) {
+        pip_enabled = false;
+    }
+    notify_usb_device_state_change_user(usb_device_state);
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +259,11 @@ bool bk_coach_dispatch_command(uint8_t *data) {
             size  = 8;
             out   = &data[1];
             break;
+        case argos_id_coach_set_pip_mode: // data[1] = enable, echoed back
+            pip_enabled      = data[1];
+            pip_push_pending = pip_enabled;
+            uprintf("coach: pip %u\n", pip_enabled);
+            return true;
         case argos_id_coach_reset:
             memset(&coach, 0, sizeof(coach));
             uprintf("coach: reset\n");
