@@ -82,7 +82,8 @@ The user prefers the simplest code a human can read top to bottom. Before handin
 - **Keep internals private.** State and stats structs live as `static` in the `.c`. The header holds only what other modules call (command enum, dispatch function). No getters nobody calls, no unused parameters.
 - **Don't write code that does nothing.** No `memset` of statics (they start at zero), no init hooks that only set defaults, no sentinel values (`UINT8_MAX`) to special-case one boot tick, no `is_active()` one-liner helpers used once.
 - **Keep checks that protect memory** (array bounds on HID indexes, matrix positions, keycode ranges). Drop checks on values that are always in range.
-- **Short comments that explain why**, not what. A wire-format table in the header beats a paragraph per case.
+- **Short comments that explain why**, not what.
+- **Don't document in two places.** If the code already spells something out (e.g. each HID sub-command's request/reply in the `.c` dispatch `switch`), don't repeat it as a table or list in the header. A short note on the shared format is enough.
 - **Wire-format changes are the user's call.** Simplifying is good, but ask before changing what the webapp receives. Update the docs only if asked.
 
 ### Phase 4 — Build Verification

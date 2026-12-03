@@ -30,6 +30,10 @@ static struct {
 #endif
     uint16_t combo_triggers[ARGOS_COMBO_ENTRIES];
     uint16_t macro_triggers[DYNAMIC_KEYMAP_MACRO_COUNT];
+    struct {
+        uint32_t seconds;
+        uint32_t count;
+    } breaks;
 } coach;
 
 static bool     coach_has_input;  // false until the first input, and again after suspend
@@ -40,7 +44,19 @@ static uint8_t  coach_layer;      // highest layer on the previous tick
 static uint8_t coach_pointer_mode; // pointer mode on the previous tick
 #endif
 
+// Records the gap since the last input as a break, if it is long enough to be
+// one and short enough not to be the user going away.
+static void bk_coach_end_break(void) {
+    uint32_t gap = timer_elapsed32(coach_last_input);
+    if (coach_has_input && gap >= COACH_BREAK_MIN_MS && gap < COACH_BREAK_MAX_MS) {
+        coach.breaks.seconds += gap / 1000;
+        coach.breaks.count++;
+        uprintf("coach: break %lu s\n", gap / 1000);
+    }
+}
+
 static void bk_coach_note_input(void) {
+    bk_coach_end_break();
     coach_has_input  = true;
     coach_last_input = timer_read32();
 }
@@ -136,7 +152,10 @@ void housekeeping_task_bk_coach(void) {
 }
 
 void suspend_power_down_bk_coach(void) {
-    // Stop counting until the next input after wake-up.
+    // The PC going to sleep ends the break. Called repeatedly while asleep:
+    // clearing coach_has_input makes the break count once. Stop counting until
+    // the next input after wake-up.
+    bk_coach_end_break();
     coach_has_input = false;
 }
 
@@ -151,7 +170,7 @@ void suspend_wakeup_init_bk_coach(void) {
 
 bool bk_coach_dispatch_command(uint8_t *data) {
     const uint8_t i     = data[1];  // index, echoed back untouched
-    uint32_t      value = 0;        // reply value, written big-endian after the index
+    uint64_t      value = 0;        // reply value, written big-endian after the index
     uint8_t       size  = 4;        // reply value size in bytes
     uint8_t      *out   = &data[2]; // where the reply value goes
 
@@ -197,6 +216,11 @@ bool bk_coach_dispatch_command(uint8_t *data) {
                 value = coach.macro_triggers[i];
             }
             size = 2;
+            break;
+        case argos_id_coach_get_breaks: // no index: two u32 right after the sub-command
+            value = (uint64_t)(coach.breaks.seconds / 60) << 32 | coach.breaks.count;
+            size  = 8;
+            out   = &data[1];
             break;
         case argos_id_coach_reset:
             memset(&coach, 0, sizeof(coach));
