@@ -13,6 +13,7 @@ from the moment the user gives a prompt to final handoff.
     `wsl.exe -d Ubuntu -- bash -lc "cd ~/qmk_userspace_private && qmk compile -kb <kb> -km <km>"`
   - QMK firmware checkout is `~/bastardkb-qmk`; `.build/*.map` there confirms what got linked
   - `$` in commands sent through `wsl.exe` from Git Bash gets mangled: put multi-step checks in a script under the scratchpad and run `wsl.exe -d Ubuntu -- bash -l /mnt/c/.../script.sh` from PowerShell
+  - Don't grep recursively from Bash over `\\wsl.localhost` paths (it hangs); use the Grep tool or run it inside WSL
   - Don't run `python3` from the Bash tool (it hangs); `modules/bastardkb/.git` is broken, run git from the repo root
 - **Active work**: `plans/` directory holds phase plans per feature
 - **Memory backend**: Engram (`mem_save`, `mem_search`, `mem_context`).
