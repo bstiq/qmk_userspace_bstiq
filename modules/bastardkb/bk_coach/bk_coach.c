@@ -47,7 +47,8 @@ static uint8_t  coach_layer;      // highest layer on the previous tick
 static uint8_t coach_pointer_mode; // pointer mode on the previous tick
 #endif
 
-// PiP: the host's Visualize window gets layer and mod changes pushed while it is open.
+// PiP: the host's Visualize window gets layer, mod and pointer mode changes
+// pushed while it is open.
 typedef struct {
     uint8_t sent;
     bool    pending; // first push after enabling goes out even if nothing changed
@@ -56,6 +57,9 @@ typedef struct {
 static bool       pip_enabled;
 static pip_push_t pip_layer;
 static pip_push_t pip_mods;
+#ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
+static pip_push_t pip_pointer_mode;
+#endif
 
 // Records the gap since the last input as a break, if it is long enough to be
 // one and short enough not to be the user going away.
@@ -158,7 +162,7 @@ static void bk_coach_push(uint8_t sub, uint8_t now, pip_push_t *push) {
     if (usbGetTransmitStatusI(&USB_DRIVER, RAW_IN_EPNUM)) {
         return;
     }
-    // Only layer and modifier state ever leave the keyboard, never other keys:
+    // Only layer, modifier and pointer mode state ever leave the keyboard, never other keys:
     // no keylogging over raw HID.
     uint8_t report[RAW_EPSIZE] = {ARGOS_CMD_PREFIX, argos_id_coach, sub, now};
     raw_hid_send(report, sizeof(report));
@@ -182,9 +186,13 @@ void housekeeping_task_bk_coach(void) {
     bk_coach_track("pointer mode", coach.pointer_modes, MODE_LAST, &coach_pointer_mode, bkpd_mode_get_active_id(), active_ms);
 #endif
 
-    // If both change on one tick, the endpoint is busy for the second: it goes next tick.
+    // If several change on one tick, the endpoint is busy after the first: the
+    // others go on the following ticks.
     bk_coach_push(argos_id_coach_layer_changed, coach_layer, &pip_layer);
     bk_coach_push(argos_id_coach_mods_changed, get_mods(), &pip_mods);
+#ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
+    bk_coach_push(argos_id_coach_pointer_mode_changed, coach_pointer_mode, &pip_pointer_mode);
+#endif
 }
 
 void suspend_power_down_bk_coach(void) {
@@ -271,6 +279,9 @@ bool bk_coach_dispatch_command(uint8_t *data) {
             pip_enabled       = data[1];
             pip_layer.pending = pip_enabled;
             pip_mods.pending  = pip_enabled;
+#ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
+            pip_pointer_mode.pending = pip_enabled;
+#endif
             uprintf("coach: pip %u\n", pip_enabled);
             return true;
         case argos_id_coach_reset:
