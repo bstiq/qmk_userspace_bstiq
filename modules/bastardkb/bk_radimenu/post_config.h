@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Argos defines RADIAL1 and argos_keycode_tap.
+// Argos provides argos_keycode_tap and routes the radial HID command.
 #ifndef COMMUNITY_MODULE_ARGOS_ENABLE
 #    error "bk_radimenu module requires the bastardkb/argos module"
 #endif

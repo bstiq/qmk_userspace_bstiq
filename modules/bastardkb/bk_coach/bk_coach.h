@@ -31,3 +31,6 @@ enum argos_coach_command_id {
 
 // data[0] is the sub-command. Returns true when the reply should be sent.
 bool bk_coach_dispatch_command(uint8_t *data);
+
+// Called by Argos on USB reset: the host has to send set_pip_mode(1) again.
+void bk_coach_stop_pip(void);

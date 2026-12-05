@@ -208,13 +208,8 @@ void suspend_wakeup_init_bk_coach(void) {
     coach_last_tick = timer_read32();
 }
 
-void notify_usb_device_state_change_kb(struct usb_device_state usb_device_state) {
-    // A USB reset means the host has to opt in again. Suspend (a separate
-    // state) leaves PiP on: pushes are just skipped while nobody reads.
-    if (usb_device_state.configure_state == USB_DEVICE_STATE_INIT) {
-        pip_enabled = false;
-    }
-    notify_usb_device_state_change_user(usb_device_state);
+void bk_coach_stop_pip(void) {
+    pip_enabled = false;
 }
 
 // ---------------------------------------------------------------------------

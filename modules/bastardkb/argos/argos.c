@@ -32,6 +32,7 @@
 #include "quantum.h"
 #include "raw_hid.h"
 #include "transactions.h"
+#include "usb_device_state.h"
 #include "version.h"
 #include "via.h"
 #include <stdlib.h>
@@ -44,6 +45,10 @@
 
 #ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
 #include "bk_coach.h"
+#endif
+
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+#include "bk_radimenu.h"
 #endif
 
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
@@ -418,6 +423,13 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
         }
 #endif // COMMUNITY_MODULE_BK_COACH_ENABLE
 
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+        case argos_id_radial: {
+            send_data = bk_radimenu_dispatch_command(command_data);
+            break;
+        }
+#endif // COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+
         default:
             return false;
     }
@@ -440,6 +452,22 @@ bool via_command_kb(uint8_t* data, uint8_t length) {
         return false;
     }
     return false;
+}
+
+// A USB reset means the host has to opt in to pushes again. Suspend (a
+// separate state) leaves them on: they are just skipped while nobody reads.
+// Lives here because QMK has no module hook for it and only one module can
+// define the _kb function.
+void notify_usb_device_state_change_kb(struct usb_device_state usb_device_state) {
+    if (usb_device_state.configure_state == USB_DEVICE_STATE_INIT) {
+#ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
+        bk_coach_stop_pip();
+#endif
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+        bk_radimenu_stop_live();
+#endif
+    }
+    notify_usb_device_state_change_user(usb_device_state);
 }
 
 // process special layer keycodes

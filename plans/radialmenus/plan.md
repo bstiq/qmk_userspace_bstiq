@@ -10,8 +10,9 @@ Each menu has 1 or 2 rings (configurable).
 Each ring holds 2 to 12 slots, so 2 to 24 options per menu.
 Each ring and each slot is configured individually.
 Global settings
+Stored in firmware; the web app can read and write each of them (see Firmware).
 Dead zone: how far the pointer must move to leave the center and select a slot.
-Ring distance: how much further it must travel to go from the inner ring to the outer ring.
+Ring distance: how much further it must travel to go from the inner ring (ring 1) to the outer ring (ring 2).
 Release window: prevents overshoot when the ball is still moving as the key is released. The slot selected a short window before release (default about 150 ms) is the one that fires, not where the pointer ends up. Configurable in the web app.
 Per-menu settings
 Configured per radial menu in the web app and stored in firmware.
@@ -40,8 +41,8 @@ When radial menu mode is active, suppress pointer movement and accumulate X/Y in
 From the buffer: distance decides dead zone and ring, angle decides the slot.
 Report the currently selected slot to the web app.
 On key release: execute the selected slot's action; release inside the dead zone cancels.
-Getters and setters so the web app can read and write the menu configuration.
-Release window: keep the recent slot history and, on key release, fire the slot that was selected at the start of the window. Window length stored in firmware and exposed through the getters and setters.
+Getters and setters so the web app can read and write the menu configuration and the global settings: dead zone, ring distance (ring 1 to ring 2) and release window.
+Release window: keep the recent slot history and, on key release, fire the slot that was selected at the start of the window.
 For the picture-in-picture ball, report the live pointer position (buffer X/Y, or angle and distance) to the web app, not just the selected slot.
 Slot data model
 The QMK keycode space is nearly full, so app actions are not added as new QMK keycodes. Instead each slot stores a standard keycode plus a software ID that tells the web app what the action is.

@@ -8,11 +8,13 @@ webapp phases are `W`.
 
 | Topic | Decision |
 |---|---|
-| Module | New `modules/bastardkb/bk_radial/`, enabled on boards with `bk_pointing_device`. Argos only routes the command. |
+| Module | `modules/bastardkb/bk_radimenu/`, enabled on boards with `bk_pointing_device`. Requires Argos (`#error` in its `post_config.h`). Argos only routes the command. |
 | Master command | `0x1E` (`argos_id_radial`). 0x1D is skipped: it was planned for PiP and the webapp may still route it. |
-| Keycodes | `RADIAL1..8` = `0x7E22..0x7E29`, fixed defines in the module's `introspection.h`, after `LM_ANIM` (0x7E21). |
-| Live push opt-in | Its own `set_live` sub-command, independent of Coach's `set_pip_mode`. |
-| Pointer modes | An open radial menu takes priority over any pointer mode: `bk_radial` is listed before `bk_pointing_device` in `keymap.json`, so its hook sees raw x/y first. |
+| Keycodes | `RADIAL1..8` = `0x7E22..0x7E29`, defined in `argos/post_config.h` so no two modules share a number. |
+| Live push opt-in | Its own `set_live` sub-command, independent of Coach's `set_pip_mode`. Turned off on USB reset by Argos, which owns `notify_usb_device_state_change_kb` (F1). |
+| Live push pacing | On change only: open/close/slot changes right away, x/y-only at most every 20 ms (F1). |
+| Geometry until F3 | Hardcoded in the webapp (1 menu, 1 ring, 4 aligned slots), not sent (F1). |
+| Pointer modes | An open radial menu takes priority over any pointer mode: `bk_radimenu` is listed before `bk_pointing_device` in `keymap.json`, so its hook sees raw x/y first. |
 | Slot transfer | One slot per request/reply. |
 | Undo/redo per OS | QMK `OS_DETECTION_ENABLE` (`detected_host_os()`), with a manual override stored in settings. |
 | EEPROM location | **Open**: Argos slot in `post_config.h` vs. a module-owned region below the Argos block (Coach style). Decided in F2. |
@@ -45,10 +47,10 @@ Request `[0x90, 0x1E, sub, payload...]`, reply is the same buffer. Big-endian.
 
 | Sub | Request payload | Reply | Phase |
 |---|---|---|---|
-| 01 get_info | — | menu count, max rings, max slots per ring | F4 |
-| 08 set_live | enable | echo | F4 |
-| 09 state (push) | — | menu (0xFF closed), ring, slot (0xFF none), x i16, y i16, fired | F4 |
-| 02 get_settings / 03 set_settings | (set: dead_zone, ring_distance, release_window) | same 6 bytes | F3 |
+| 01 get_info | — | menu count, max rings, max slots per ring | F1 |
+| 08 set_live | enable | echo | F1 |
+| 09 state (push) | — | menu (0xFF closed), ring, slot (0xFF none; on close, the slot that fired), x i16, y i16 | F1 |
+| 02 get_settings / 03 set_settings | (set: dead_zone u16, ring_distance u16, release_window_ms u16) | same 6 bytes | F3 |
 | 04 get_menu / 05 set_menu | menu (set: ring_count, slots0, rot0, slots1, rot1) | same | F3 |
 | 06 get_slot / 07 set_slot | menu, ring, slot (set: keycode, software_id, action) | 6 bytes | F3 |
 
@@ -61,7 +63,7 @@ and pointer position leave the keyboard, never key presses.
 | # | Phase | Output |
 |---|---|---|
 | F0 | Proof of concept, see [phase0_poc.md](phase0_poc.md) | Answers: does it feel right on the trackball? |
-| F1 | Live push: Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
+| F1 | Live push, see [phase1_live.md](phase1_live.md): Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
 | F4 | Full model: 8 menus, 2 rings, 2–12 slots, rotation, ring distance, 8 keycodes, compiled-in defaults | Feature-complete without the webapp |
 | W1 | TS protocol layer: builders/parsers, detection (`get_info`; `0xFF` reply = not compiled in) | |
 | W5 | PiP: radial takes over the keymap PiP while open; new small square PiP (ball, highlighted sector, labels) | |
