@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Radial menu: hold RADIALn, roll the ball toward a slot, release to tap it.
-// 8 menus of 1–2 rings, compiled-in defaults in RAM. The webapp can read them
-// and follow the open menu live.
+// 8 menus of 1–2 rings, compiled-in defaults in RAM. The webapp can read and
+// change them (lost on reboot) and follow the open menu live.
 
 #include QMK_KEYBOARD_H
 #include <math.h>
@@ -38,8 +38,9 @@ typedef struct {
     radial_ring_t rings[RING_COUNT];
 } radial_menu_t;
 
+// ring_distance[r] is ring r's width.
 typedef struct {
-    uint16_t dead_zone, ring_distance, release_window_ms;
+    uint16_t dead_zone, ring_distance[RING_COUNT], release_window_ms;
 } radial_settings_t;
 
 typedef struct {
@@ -51,7 +52,7 @@ typedef struct {
     pick_t   pick;
 } pick_change_t;
 
-static radial_settings_t settings = {RADIAL_DEAD_ZONE, RADIAL_RING_DISTANCE, RADIAL_RELEASE_WINDOW_MS};
+static radial_settings_t settings = {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}, RADIAL_RELEASE_WINDOW_MS};
 
 // A test set covering each shape, clockwise from up. Letters and digits only,
 // so testing types visible text and never triggers the browser.
@@ -81,8 +82,9 @@ static pick_t pick_from_buffer(void) {
     const radial_menu_t *menu  = &menus[open_menu];
     int32_t              d2    = (int32_t)x * x + (int32_t)y * y;
     int32_t              inner = settings.dead_zone;
-    int32_t              outer = inner + settings.ring_distance;
-    if (d2 < inner * inner) {
+    int32_t              outer = inner + settings.ring_distance[0];
+    // A webapp write can empty the open menu: its slot counts may then be 0.
+    if (!menu->ring_count || d2 < inner * inner) {
         return (pick_t){NONE, NONE};
     }
     uint8_t              r    = menu->ring_count > 1 && d2 >= outer * outer;
@@ -154,7 +156,8 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
     x += report.x;
     y += report.y;
     // Clamp just past the outer ring, so moving back responds right away.
-    int32_t clamp   = settings.dead_zone + menus[open_menu].ring_count * settings.ring_distance;
+    int32_t clamp = settings.dead_zone + settings.ring_distance[0];
+    if (menus[open_menu].ring_count > 1) clamp += settings.ring_distance[1];
     int32_t length2 = (int32_t)x * x + (int32_t)y * y;
     if (length2 > clamp * clamp) {
         float scale = clamp / sqrtf(length2);
@@ -211,37 +214,69 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
             data[2] = RING_COUNT;
             data[3] = SLOT_COUNT;
             return true;
-        case argos_id_radial_get_settings: // dead_zone, ring_distance, release_window_ms
+        // Each set stores only a fully valid request, then replies like its get.
+        case argos_id_radial_set_settings:
+        case argos_id_radial_get_settings: { // dead_zone, ring_distance[0], release_window_ms, ring_distance[1]
+            if (data[0] == argos_id_radial_set_settings) {
+                radial_settings_t s = {data[1] << 8 | data[2], {data[3] << 8 | data[4], data[7] << 8 | data[8]}, data[5] << 8 | data[6]};
+                // x/y are int16 and take one report's motion before clamping: keep headroom.
+                if (s.dead_zone && s.ring_distance[0] && s.ring_distance[1] && (uint32_t)s.dead_zone + s.ring_distance[0] + s.ring_distance[1] <= INT16_MAX / 2) {
+                    settings = s;
+                }
+            }
             data[1] = settings.dead_zone >> 8;
             data[2] = settings.dead_zone;
-            data[3] = settings.ring_distance >> 8;
-            data[4] = settings.ring_distance;
+            data[3] = settings.ring_distance[0] >> 8;
+            data[4] = settings.ring_distance[0];
             data[5] = settings.release_window_ms >> 8;
             data[6] = settings.release_window_ms;
+            data[7] = settings.ring_distance[1] >> 8;
+            data[8] = settings.ring_distance[1];
             return true;
-        case argos_id_radial_get_menu: { // data[1] = menu; ring_count, slots0, rot0, slots1, rot1
+        }
+        case argos_id_radial_set_menu:
+        case argos_id_radial_get_menu: { // data[1] = menu; ring_count, then slot_count, rotation per ring
             if (data[1] >= MENU_COUNT) {
                 return false;
             }
-            const radial_menu_t *m = &menus[data[1]];
-            data[2]                = m->ring_count;
-            data[3]                = m->rings[0].slot_count;
-            data[4]                = m->rings[0].rotation;
-            data[5]                = m->rings[1].slot_count;
-            data[6]                = m->rings[1].rotation;
+            radial_menu_t *m = &menus[data[1]];
+            if (data[0] == argos_id_radial_set_menu) {
+                // Rings in use need 2+ slots; slot data past the counts is kept.
+                bool valid = data[2] <= RING_COUNT;
+                for (uint8_t r = 0; r < RING_COUNT; r++) {
+                    uint8_t slots = data[3 + r * 2];
+                    valid &= slots <= SLOT_COUNT && (r >= data[2] || slots >= 2);
+                }
+                if (valid) {
+                    m->ring_count = data[2];
+                    for (uint8_t r = 0; r < RING_COUNT; r++) {
+                        m->rings[r].slot_count = data[3 + r * 2];
+                        m->rings[r].rotation   = data[4 + r * 2] != 0;
+                    }
+                }
+            }
+            data[2] = m->ring_count;
+            for (uint8_t r = 0; r < RING_COUNT; r++) {
+                data[3 + r * 2] = m->rings[r].slot_count;
+                data[4 + r * 2] = m->rings[r].rotation;
+            }
             return true;
         }
+        case argos_id_radial_set_slot:
         case argos_id_radial_get_slot: { // data[1..3] = menu, ring, slot; keycode, software_id, action
             if (data[1] >= MENU_COUNT || data[2] >= RING_COUNT || data[3] >= SLOT_COUNT) {
                 return false;
             }
-            const radial_slot_t *s = &menus[data[1]].rings[data[2]].slots[data[3]];
-            data[4]                = s->keycode >> 8;
-            data[5]                = s->keycode;
-            data[6]                = s->software_id >> 8;
-            data[7]                = s->software_id;
-            data[8]                = s->action >> 8;
-            data[9]                = s->action;
+            radial_slot_t *s = &menus[data[1]].rings[data[2]].slots[data[3]];
+            if (data[0] == argos_id_radial_set_slot) {
+                *s = (radial_slot_t){data[4] << 8 | data[5], data[6] << 8 | data[7], data[8] << 8 | data[9]};
+            }
+            data[4] = s->keycode >> 8;
+            data[5] = s->keycode;
+            data[6] = s->software_id >> 8;
+            data[7] = s->software_id;
+            data[8] = s->action >> 8;
+            data[9] = s->action;
             return true;
         }
         case argos_id_radial_set_live: // data[1] = enable, echoed back

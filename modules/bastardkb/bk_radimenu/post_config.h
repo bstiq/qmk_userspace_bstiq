@@ -15,8 +15,9 @@
 #    define RADIAL_DEAD_ZONE 40
 #endif
 
-// From the dead zone's edge to the outer ring (2-ring menus). The ball is also
-// clamped at dead zone + ring count × this, so moving back responds right away.
+// Default width of each ring: ring 0 runs from the dead zone's edge to the outer
+// ring (2-ring menus). The ball is clamped at the outer edge of the last ring, so
+// moving back responds right away. The webapp can set each ring's width.
 #ifndef RADIAL_RING_DISTANCE
 #    define RADIAL_RING_DISTANCE 40
 #endif

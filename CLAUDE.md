@@ -91,10 +91,11 @@ The user prefers the simplest code a human can read top to bottom. Before handin
 
 After implementation, before declaring done:
 
-1. If the change touches a keymap: mentally trace `compile_all_keymaps.sh` — will it build?
+1. If the change touches shared code: mentally trace whether other keymaps still build
 2. Check that any new `.c` file is listed in `rules.mk` or `CMakeLists.txt`
 3. Check for missing `#include`s, mismatched types, uninitialized structs
-4. If you can run `qmk compile`, do it and fix errors before handoff
+4. If you can run `qmk compile`, do it and fix errors before handoff. Compile only the
+   keymap being worked on (e.g. `-km bwpo`); run `compile_all_keymaps.sh` only when the user asks
 
 ### Phase 5 — Final Re-read and Compare
 

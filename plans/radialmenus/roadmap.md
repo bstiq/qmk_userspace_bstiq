@@ -19,6 +19,10 @@ webapp phases are `W`.
 | Pointer modes | An open radial menu takes priority over any pointer mode: `bk_radimenu` is listed before `bk_pointing_device` in `keymap.json`, so its hook sees raw x/y first. |
 | Slot transfer | One slot per request/reply. |
 | Undo/redo per OS | QMK `OS_DETECTION_ENABLE` (`detected_host_os()`), with a manual override stored in settings. |
+| Setters (F3) | Store only if fully valid, then fall through into the getter: the reply is always the current state. Reply ≠ request = rejected. |
+| Ring widths (F3) | `ring_distance` = ring 0 width, new `outer_ring_distance` = ring 1 width, appended to the settings payload. |
+| Shrinking (F3) | Slot data past a smaller `slot_count` / `ring_count` is kept. Editing the open menu is not a use case. |
+| Swap / move (W1+) | Webapp only, as `set_slot` writes. |
 | EEPROM location | **Open**: Argos slot in `post_config.h` vs. a module-owned region below the Argos block (Coach style). Decided in F2. |
 
 ## Data model
@@ -27,7 +31,7 @@ webapp phases are `W`.
 typedef struct { uint16_t keycode, software_id, action; } radial_slot_t;              // 6 B
 typedef struct { uint8_t slot_count, rotation; radial_slot_t slots[12]; } radial_ring_t; // 74 B
 typedef struct { uint8_t ring_count; radial_ring_t rings[2]; } radial_menu_t;          // 150 B
-// settings: dead_zone, ring_distance, release_window_ms (u16 each) + 8 menus = 1206 B
+// settings: dead_zone, ring_distance[2], release_window_ms (u16 each) + 8 menus = 1208 B
 ```
 
 `ring_count == 0` means the menu is unused, `slot_count == 0` means the ring is unused.
@@ -52,7 +56,7 @@ Request `[0x90, 0x1E, sub, payload...]`, reply is the same buffer. Big-endian.
 | 01 get_info | — | menu count, max rings, max slots per ring | F1 |
 | 08 set_live | enable | echo | F1 |
 | 09 state (push) | — | menu (0xFF closed), ring, slot (0xFF none; on close, the slot that fired), x i16, y i16 | F1 |
-| 02 get_settings / 03 set_settings | (set: dead_zone u16, ring_distance u16, release_window_ms u16) | same 6 bytes | get F4, set F3 |
+| 02 get_settings / 03 set_settings | (set: dead_zone, ring_distance, release_window_ms, outer_ring_distance, u16 each) | same 8 bytes | get F4, set + outer F3 |
 | 04 get_menu / 05 set_menu | menu (set: ring_count, slots0, rot0, slots1, rot1) | same | get F4, set F3 |
 | 06 get_slot / 07 set_slot | menu, ring, slot (set: keycode, software_id, action) | 6 bytes | get F4, set F3 |
 
@@ -64,19 +68,19 @@ and pointer position leave the keyboard, never key presses.
 
 | # | Phase | Output |
 |---|---|---|
-| F0 | Proof of concept, see [phase0_poc.md](phase0_poc.md) | Answers: does it feel right on the trackball? |
-| F1 | Live push, see [phase1_live.md](phase1_live.md): Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
-| F4 | Full model, see [phase4_model.md](phase4_model.md): 8 menus, 2 rings, 2–12 slots, rotation, ring distance, 8 keycodes, compiled-in defaults, plus the getters (`get_settings`, `get_menu`, `get_slot`) | Feature-complete without the webapp |
-| W1 | TS protocol layer: detection, reading the model, live push; spec in `webapp-handoff-model.md` | Webapp draws the real menus |
-| W5 | PiP: radial takes over the keymap PiP while open; new small square PiP (ball, highlighted sector, labels) | |
-| F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action | |
-| F6 | On-keyboard indicator (RGB / `bk_led_matrix`) | Usable without the webapp |
-| F3 | Config protocol: settings, menu, slot get/set; `webapp-handoff-config.md` | Configurable from the webapp |
-| W1+ | Protocol layer gains the config commands | |
+| F0 | Done. Proof of concept, see [phase0_poc.md](phase0_poc.md) | Answers: does it feel right on the trackball? |
+| F1 | Done. Live push, see [phase1_live.md](phase1_live.md): Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
+| F4 | Done. Full model, see [phase4_model.md](phase4_model.md): 8 menus, 2 rings, 2–12 slots, rotation, ring distance, 8 keycodes, compiled-in defaults, plus the getters (`get_settings`, `get_menu`, `get_slot`) | Feature-complete without the webapp |
+| W1 | Done. TS protocol layer: detection, reading the model, live push; spec in `webapp-handoff-model.md` | Webapp draws the real menus |
+| W5 | Done. PiP: radial takes over the keymap PiP while open; new small square PiP (ball, highlighted sector, labels) | |
+| F3 | Built, awaiting test. Config protocol, see [phase3_config.md](phase3_config.md): setters, outer ring width | Configurable from the webapp |
+| W1+ | **Next.** Protocol layer gains the config commands, swap/move; `webapp-handoff-config.md` | |
 | W2 | Software library format (JSON: software id, name, actions by index with keycode) and generic actions list | Library lives only in the webapp |
 | W3 | Editor: SVG radial drawing, ring/slot counts, rotation, three-way slot picker, drag and drop, settings panel (uses live x/y to tune the dead zone); write-through sync | |
 | F2 | EEPROM storage and load; decide the location (open decision above). The set commands from F3 start persisting. | Survives reboot |
 | W4 | Import/export (versioned JSON, keeps software id and action index) | |
+| F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action (moved later) | |
+| F6 | On-keyboard indicator (RGB / `bk_led_matrix`) (moved later) | Usable without the webapp |
 | F7 | Trackpad support (Procyon digitizer path in `digitizer_task_kb`) | |
 | — | Later: submenus, macros/layers in slots, community presets | |
 
