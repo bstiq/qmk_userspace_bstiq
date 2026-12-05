@@ -61,8 +61,8 @@ and pointer position leave the keyboard, never key presses.
 | # | Phase | Output |
 |---|---|---|
 | F0 | Proof of concept, see [phase0_poc.md](phase0_poc.md) | Answers: does it feel right on the trackball? |
-| F1 | Full model: 8 menus, 2 rings, 2–12 slots, rotation, ring distance, 8 keycodes, compiled-in defaults | Feature-complete without the webapp |
-| F4 | Live push: Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
+| F1 | Live push: Argos `0x1E` routing, `get_info`, `set_live`, `state` push; `webapp-handoff-live.md` | Webapp can detect and display |
+| F4 | Full model: 8 menus, 2 rings, 2–12 slots, rotation, ring distance, 8 keycodes, compiled-in defaults | Feature-complete without the webapp |
 | W1 | TS protocol layer: builders/parsers, detection (`get_info`; `0xFF` reply = not compiled in) | |
 | W5 | PiP: radial takes over the keymap PiP while open; new small square PiP (ball, highlighted sector, labels) | |
 | F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action | |

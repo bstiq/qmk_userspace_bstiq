@@ -1,0 +1,28 @@
+// Copyright 2026 Quentin LEBASTARD <bstkbd@gmail.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+// Argos defines RADIAL1 and argos_keycode_tap.
+#ifndef COMMUNITY_MODULE_ARGOS_ENABLE
+#    error "bk_radimenu module requires the bastardkb/argos module"
+#endif
+
+// Distances are in mouse report units, so they scale with DPI and sniping.
+
+// Below this distance from the centre no slot is selected; releasing there cancels.
+#ifndef RADIAL_DEAD_ZONE
+#    define RADIAL_DEAD_ZONE 40
+#endif
+
+// The buffer never gets further than this from the centre, so moving back to
+// cancel takes as little travel as leaving it.
+#ifndef RADIAL_CLAMP
+#    define RADIAL_CLAMP 80
+#endif
+
+// On release, fire the slot that was selected this long ago, not the one the
+// still-rolling ball has overshot to.
+#ifndef RADIAL_RELEASE_WINDOW_MS
+#    define RADIAL_RELEASE_WINDOW_MS 150
+#endif

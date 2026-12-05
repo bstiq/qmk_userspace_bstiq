@@ -17,9 +17,6 @@
 
 #pragma once
 
-/* Force-include QMK's transaction enum once, with permanent ID assignments. */
-#include "split_transaction_ids.h"
-
 // #include "bk_pointing_device.h"
 // #include "argos_combo.h"
 // #include "argos_tapdance.h"
