@@ -15,10 +15,10 @@
 #    define RADIAL_DEAD_ZONE 40
 #endif
 
-// The buffer never gets further than this from the centre, so moving back to
-// cancel takes as little travel as leaving it.
-#ifndef RADIAL_CLAMP
-#    define RADIAL_CLAMP 80
+// From the dead zone's edge to the outer ring (2-ring menus). The ball is also
+// clamped at dead zone + ring count × this, so moving back responds right away.
+#ifndef RADIAL_RING_DISTANCE
+#    define RADIAL_RING_DISTANCE 40
 #endif
 
 // On release, fire the slot that was selected this long ago, not the one the

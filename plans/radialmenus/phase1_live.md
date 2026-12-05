@@ -24,7 +24,8 @@ menus/rings (F4), settings/menu/slot get/set (F3), EEPROM, generic actions, LEDs
 ## Wire format
 
 Request `[ARGOS_CMD_PREFIX, 0x1E, sub, payload...]`, reply reuses the buffer, big-endian.
-An unknown sub replies nothing (Argos returns false, VIA answers `id_unhandled`).
+An unknown sub gets no reply: Argos still claims the command, so VIA doesn't answer
+`id_unhandled` (that only happens when `0x1E` isn't compiled in).
 
 | Sub | Request | Reply |
 |---|---|---|

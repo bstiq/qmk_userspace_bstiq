@@ -11,9 +11,12 @@
 // After set_live(1), the keyboard pushes state unsolicited: once on enabling,
 // then on every change while a menu is open, and once when it closes.
 enum argos_radial_command_id {
-    argos_id_radial_get_info = 0x01,
-    argos_id_radial_set_live = 0x08,
-    argos_id_radial_state    = 0x09,
+    argos_id_radial_get_info     = 0x01,
+    argos_id_radial_get_settings = 0x02,
+    argos_id_radial_get_menu     = 0x04,
+    argos_id_radial_get_slot     = 0x06,
+    argos_id_radial_set_live     = 0x08,
+    argos_id_radial_state        = 0x09,
 };
 
 // data[0] is the sub-command. Returns true when the reply should be sent.

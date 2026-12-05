@@ -1,8 +1,9 @@
 // Copyright 2026 Quentin LEBASTARD <bstkbd@gmail.com>
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Radial menu: hold RADIAL1, roll the ball toward a slot, release to tap it.
-// One hardcoded ring of 4 slots, RAM only. The webapp can follow it live.
+// Radial menu: hold RADIALn, roll the ball toward a slot, release to tap it.
+// 8 menus of 1–2 rings, compiled-in defaults in RAM. The webapp can read them
+// and follow the open menu live.
 
 #include QMK_KEYBOARD_H
 #include <math.h>
@@ -13,88 +14,138 @@
 #include "usb_descriptor.h"
 #include "usb_main.h"
 
-#define SLOT_COUNT 4
+#define MENU_COUNT 8
+#define RING_COUNT 2
+#define SLOT_COUNT 12
+#define NONE 0xFF // no menu open, no ring or slot selected
 #define HISTORY_SIZE 8
 #define PUSH_INTERVAL_MS 20 // pace of pushes that only move the ball
 
-// Clockwise from up, so the result is obvious in a text editor.
-static const uint16_t slots[SLOT_COUNT] = {KC_N, KC_E, KC_S, KC_W};
+// software_id and action are only for the webapp; the firmware taps keycode.
+typedef struct {
+    uint16_t keycode, software_id, action;
+} radial_slot_t;
+
+// rotation 0: slot 0 centred on up. 1: shifted half a slot clockwise.
+typedef struct {
+    uint8_t       slot_count, rotation;
+    radial_slot_t slots[SLOT_COUNT];
+} radial_ring_t;
+
+// ring_count 0 = menu unused.
+typedef struct {
+    uint8_t       ring_count;
+    radial_ring_t rings[RING_COUNT];
+} radial_menu_t;
+
+typedef struct {
+    uint16_t dead_zone, ring_distance, release_window_ms;
+} radial_settings_t;
+
+typedef struct {
+    uint8_t ring, slot;
+} pick_t;
 
 typedef struct {
     uint16_t time;
-    int8_t   slot;
-} slot_change_t;
+    pick_t   pick;
+} pick_change_t;
 
-static bool    open;
+static radial_settings_t settings = {RADIAL_DEAD_ZONE, RADIAL_RING_DISTANCE, RADIAL_RELEASE_WINDOW_MS};
+
+// A test set covering each shape, clockwise from up. Letters and digits only,
+// so testing types visible text and never triggers the browser.
+static radial_menu_t menus[MENU_COUNT] = {
+    {1, {{4, 0, {{KC_N}, {KC_E}, {KC_S}, {KC_W}}}}},
+    {2, {{4, 1, {{KC_1}, {KC_2}, {KC_3}, {KC_4}}}, {8, 0, {{KC_M}, {KC_N}, {KC_O}, {KC_P}, {KC_Q}, {KC_R}, {KC_S}, {KC_NO}}}}},
+    {1, {{12, 0, {{KC_A}, {KC_B}, {KC_C}, {KC_D}, {KC_E}, {KC_F}, {KC_G}, {KC_H}, {KC_I}, {KC_J}, {KC_K}, {KC_L}}}}},
+    {1, {{2, 1, {{KC_Y}, {KC_Z}}}}},
+};
+
+static uint8_t open_menu = NONE;
 static int16_t x, y;
-static int8_t  slot; // -1 = inside the dead zone
+static pick_t  current = {NONE, NONE};
 
-// Ring buffer of the last slot changes since the menu opened.
-static slot_change_t history[HISTORY_SIZE];
+// Ring buffer of the last pick changes since the menu opened.
+static pick_change_t history[HISTORY_SIZE];
 static uint8_t       history_next, history_count;
 
 // Live push to the webapp.
 static bool     live;
-static bool     pending;    // open, close or slot change not pushed yet
-static bool     moved;      // x/y changed since the last push
-static int8_t   fired = -1; // slot the close push reports, -1 = cancelled
+static bool     pending;                // open, close or pick change not pushed yet
+static bool     moved;                  // x/y changed since the last push
+static pick_t   fired = {NONE, NONE};   // what the close push reports
 static uint16_t last_push;
 
-static int8_t slot_from_buffer(void) {
-    if ((int32_t)x * x + (int32_t)y * y < (int32_t)RADIAL_DEAD_ZONE * RADIAL_DEAD_ZONE) {
-        return -1;
+static pick_t pick_from_buffer(void) {
+    const radial_menu_t *menu  = &menus[open_menu];
+    int32_t              d2    = (int32_t)x * x + (int32_t)y * y;
+    int32_t              inner = settings.dead_zone;
+    int32_t              outer = inner + settings.ring_distance;
+    if (d2 < inner * inner) {
+        return (pick_t){NONE, NONE};
     }
+    uint8_t              r    = menu->ring_count > 1 && d2 >= outer * outer;
+    const radial_ring_t *ring = &menu->rings[r];
     // 0 = up, clockwise; mouse y grows downward.
     float angle = atan2f(x, -y) * 180.0f / (float)M_PI;
-    // Shift by half a slot so slot 0 is centred on up.
-    angle += 180.0f / SLOT_COUNT;
+    // Aligned rings centre slot 0 on up, so shift by half a slot.
+    if (!ring->rotation) angle += 180.0f / ring->slot_count;
     if (angle < 0) angle += 360.0f;
-    return (int8_t)((int)(angle * SLOT_COUNT / 360.0f) % SLOT_COUNT);
+    return (pick_t){r, (int)(angle * ring->slot_count / 360.0f) % ring->slot_count};
 }
 
-// The slot that was current RADIAL_RELEASE_WINDOW_MS ago. If the ring buffer
-// has dropped that change, cancel rather than guess.
-static int8_t slot_before_window(void) {
+// The pick that was current release_window_ms ago. If the ring buffer has
+// dropped that change, cancel rather than guess.
+static pick_t pick_before_window(void) {
     uint16_t now = timer_read();
     for (uint8_t i = 1; i <= history_count; i++) {
-        slot_change_t *c = &history[(history_next + HISTORY_SIZE - i) % HISTORY_SIZE];
-        if (TIMER_DIFF_16(now, c->time) >= RADIAL_RELEASE_WINDOW_MS) {
-            return c->slot;
+        pick_change_t *c = &history[(history_next + HISTORY_SIZE - i) % HISTORY_SIZE];
+        if (TIMER_DIFF_16(now, c->time) >= settings.release_window_ms) {
+            return c->pick;
         }
     }
-    return -1;
+    return (pick_t){NONE, NONE};
 }
 
 bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
-    if (keycode != RADIAL1) {
+    if (keycode < RADIAL1 || keycode >= RADIAL1 + MENU_COUNT) {
         return true;
     }
+    uint8_t menu = keycode - RADIAL1;
     if (record->event.pressed) {
-        open          = true;
+        // One menu at a time; unused menus do nothing.
+        if (open_menu != NONE || !menus[menu].ring_count) {
+            return false;
+        }
+        open_menu     = menu;
         x             = 0;
         y             = 0;
-        slot          = -1;
+        current       = (pick_t){NONE, NONE};
         history_next  = 0;
         history_count = 0;
-        uprintf("radimenu: open\n");
+        uprintf("radimenu: open %u\n", menu);
     } else {
-        fired = slot_before_window();
-        if (fired < 0) {
+        if (menu != open_menu) {
+            return false;
+        }
+        fired = pick_before_window();
+        if (fired.slot == NONE) {
             uprintf("radimenu: cancel\n");
         } else {
-            uprintf("radimenu: fire slot %d\n", fired);
-            argos_keycode_tap(slots[fired]);
+            uprintf("radimenu: fire ring %u slot %u\n", fired.ring, fired.slot);
+            argos_keycode_tap(menus[menu].rings[fired.ring].slots[fired.slot].keycode);
         }
-        open = false;
-        x    = 0;
-        y    = 0;
+        open_menu = NONE;
+        x         = 0;
+        y         = 0;
     }
     pending = true;
     return false;
 }
 
 report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
-    if (!open) {
+    if (open_menu == NONE) {
         return report;
     }
     if (report.x || report.y) {
@@ -102,20 +153,22 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
     }
     x += report.x;
     y += report.y;
+    // Clamp just past the outer ring, so moving back responds right away.
+    int32_t clamp   = settings.dead_zone + menus[open_menu].ring_count * settings.ring_distance;
     int32_t length2 = (int32_t)x * x + (int32_t)y * y;
-    if (length2 > (int32_t)RADIAL_CLAMP * RADIAL_CLAMP) {
-        float scale = RADIAL_CLAMP / sqrtf(length2);
+    if (length2 > clamp * clamp) {
+        float scale = clamp / sqrtf(length2);
         x           = x * scale;
         y           = y * scale;
     }
-    int8_t s = slot_from_buffer();
-    if (s != slot) {
-        slot                  = s;
-        history[history_next] = (slot_change_t){timer_read(), s};
+    pick_t p = pick_from_buffer();
+    if (p.ring != current.ring || p.slot != current.slot) {
+        current               = p;
+        history[history_next] = (pick_change_t){timer_read(), p};
         history_next          = (history_next + 1) % HISTORY_SIZE;
         if (history_count < HISTORY_SIZE) history_count++;
         pending = true;
-        uprintf("radimenu: slot %d (x %d, y %d)\n", s, x, y);
+        uprintf("radimenu: ring %u slot %u (x %d, y %d)\n", p.ring, p.slot, x, y);
     }
     // Swallow motion; buttons pass through.
     report.x = 0;
@@ -123,9 +176,9 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
     return report;
 }
 
-// Pushes [menu, ring, slot, x, y]: menu 0xFF = closed, slot 0xFF = none. On
-// close, slot is the one that fired. A skipped push stays owed, so the close
-// push is delayed, never lost.
+// Pushes [menu, ring, slot, x, y]: menu 0xFF = closed, ring/slot 0xFF = none.
+// On close, ring/slot are the ones that fired. A skipped push stays owed, so
+// the close push is delayed, never lost.
 void housekeeping_task_bk_radimenu(void) {
     if (!live || !is_keyboard_master()) {
         return;
@@ -138,8 +191,9 @@ void housekeeping_task_bk_radimenu(void) {
     if (usbGetTransmitStatusI(&USB_DRIVER, RAW_IN_EPNUM)) {
         return;
     }
-    // Only menu, slot and ball position leave the keyboard, never keycodes.
-    uint8_t report[RAW_EPSIZE] = {ARGOS_CMD_PREFIX, argos_id_radial, argos_id_radial_state, open ? 0 : 0xFF, 0, open ? slot : fired, x >> 8, x, y >> 8, y};
+    // Only menu, pick and ball position leave the keyboard, never keycodes.
+    pick_t  p                  = open_menu == NONE ? fired : current;
+    uint8_t report[RAW_EPSIZE] = {ARGOS_CMD_PREFIX, argos_id_radial, argos_id_radial_state, open_menu, p.ring, p.slot, x >> 8, x, y >> 8, y};
     raw_hid_send(report, sizeof(report));
     pending   = false;
     moved     = false;
@@ -153,10 +207,43 @@ void bk_radimenu_stop_live(void) {
 bool bk_radimenu_dispatch_command(uint8_t *data) {
     switch (data[0]) {
         case argos_id_radial_get_info: // menu count, max rings, max slots per ring
-            data[1] = 1;
-            data[2] = 1;
+            data[1] = MENU_COUNT;
+            data[2] = RING_COUNT;
             data[3] = SLOT_COUNT;
             return true;
+        case argos_id_radial_get_settings: // dead_zone, ring_distance, release_window_ms
+            data[1] = settings.dead_zone >> 8;
+            data[2] = settings.dead_zone;
+            data[3] = settings.ring_distance >> 8;
+            data[4] = settings.ring_distance;
+            data[5] = settings.release_window_ms >> 8;
+            data[6] = settings.release_window_ms;
+            return true;
+        case argos_id_radial_get_menu: { // data[1] = menu; ring_count, slots0, rot0, slots1, rot1
+            if (data[1] >= MENU_COUNT) {
+                return false;
+            }
+            const radial_menu_t *m = &menus[data[1]];
+            data[2]                = m->ring_count;
+            data[3]                = m->rings[0].slot_count;
+            data[4]                = m->rings[0].rotation;
+            data[5]                = m->rings[1].slot_count;
+            data[6]                = m->rings[1].rotation;
+            return true;
+        }
+        case argos_id_radial_get_slot: { // data[1..3] = menu, ring, slot; keycode, software_id, action
+            if (data[1] >= MENU_COUNT || data[2] >= RING_COUNT || data[3] >= SLOT_COUNT) {
+                return false;
+            }
+            const radial_slot_t *s = &menus[data[1]].rings[data[2]].slots[data[3]];
+            data[4]                = s->keycode >> 8;
+            data[5]                = s->keycode;
+            data[6]                = s->software_id >> 8;
+            data[7]                = s->software_id;
+            data[8]                = s->action >> 8;
+            data[9]                = s->action;
+            return true;
+        }
         case argos_id_radial_set_live: // data[1] = enable, echoed back
             live    = data[1];
             pending = live; // start the webapp in sync

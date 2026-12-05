@@ -1,5 +1,9 @@
 # Radial menu: live state over raw HID
 
+> **Superseded in part by [webapp-handoff-model.md](webapp-handoff-model.md):** the
+> layout is now read from the keyboard (8 menus, 1–2 rings), and the state push carries
+> the real menu and ring. Transport, `set_live` and push timing below still apply.
+
 This document is for building the webapp side of the first radial menu feature in
 BastardKB firmware. While the user holds a radial menu key, they roll the trackball toward
 a slot, and releasing the key fires that slot's shortcut. The keyboard can push what's
