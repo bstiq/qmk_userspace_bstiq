@@ -63,8 +63,9 @@ counts. You can't reset combos on their own.
   output is a macro also counts as a macro trigger (sub `0x05`).
 - **u16: the count wraps from 65 535 back to 0.** If the webapp keeps history, treat a
   count lower than the previous snapshot as a wrap or a reset.
-- **Stats are lost on power-off (for now).** Same as the other coach stats: unplug,
-  restart or flash sets them back to 0.
+- **Stats survive power-off, not firmware updates.** Same as the other coach stats:
+  unplug or restart keeps them (the last few minutes may be lost), flashing a new
+  firmware sets them back to 0.
 
 ### Older firmware
 

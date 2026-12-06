@@ -7,9 +7,9 @@ keyboard uses each change right away.
 
 What's in this step is the protocol layer only, plus slot swap/move. The editor UI comes later.
 
-**Changes live in RAM only.** A reboot or reflash brings back the compiled-in
-defaults. Storage that survives a reboot comes in a later step. Keep reading the model on
-every connect, as you do now.
+**Changes are saved on the keyboard.** Each accepted write is stored right away and
+survives unplug and reboot. A firmware update erases it and brings back the compiled-in
+defaults. Keep reading the model on every connect, as you do now.
 
 Transport, `set_live`, the state push and detection are unchanged.
 
@@ -152,7 +152,6 @@ Compare each returned value with what you sent to detect a rejection.
 - **`outer_ring_distance` changes the outer radius** of 2-ring menus. Don't compute it as
   `dead_zone + 2 × ring_distance` any more.
 - **Slot data survives shrinking.** Growing a ring shows old slots unless you clear them.
-- **RAM only.** After a reboot (or a reconnect after one) the keyboard holds the defaults
-  again. Re-read on connect; if you keep the user's config elsewhere, it's yours to
-  re-send.
+- **Saved right away.** Accepted writes survive a reboot. After a firmware update the
+  keyboard holds the compiled-in defaults again, so re-read on connect.
 - **No reply** still means an index out of range, so keep the timeout.

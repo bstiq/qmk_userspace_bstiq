@@ -73,7 +73,8 @@ The total is rounded down to whole minutes. Average break length is
 
 Send `[0x90, 0x1C, 0x06]`. This clears **all** coach stats at once, breaks included,
 together with key presses, layer and pointer mode stats, combo and macro counts. The reply
-is the request echoed back. Ask the user to confirm before sending it.
+is the request echoed back. The reset is saved right away, so it can't be undone by
+unplugging. Ask the user to confirm before sending it.
 
 ## What the numbers mean
 
@@ -99,10 +100,11 @@ numbers don't include it until they come back. Polling won't show it growing.
 real break into two shorter ones (or end it before 5 minutes, so it doesn't count). This
 is accepted on the firmware side.
 
-**Stats are lost on power-off (for now).** Every stat goes back to 0 when the keyboard is
-unplugged, restarted or flashed. The webapp can't tell "no breaks" apart from "just
-restarted". Saving stats across power-off is planned for a later firmware. Until then,
-don't build long-term history on these reads unless the webapp keeps its own snapshots.
+**Stats survive power-off, not firmware updates.** The keyboard saves the stats after
+5 minutes without input, at least every 30 minutes of use, and when the computer sleeps.
+Unplug or restart keeps them, though the last few minutes before an unplug may be lost.
+Flashing a new firmware erases the EEPROM, so every stat starts at 0 again after an
+update. The webapp can't tell "no breaks" apart from "just updated".
 
 ## Example (TypeScript, WebHID)
 

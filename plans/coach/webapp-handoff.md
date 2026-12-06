@@ -91,8 +91,10 @@ If the position is outside the matrix, the count is `0`; there's no error.
 - Physical presses, counted before combos and tap-hold. A key that ends up inside a
   combo still counts.
 - Both halves are counted on the USB half.
-- **RAM only for now:** counts go back to 0 on unplug, reboot or flash. Saving them to
-  EEPROM comes in phase 2.
+- **Saved across power-off, not across firmware updates.** The keyboard saves the stats
+  after 5 minutes without input, at least every 30 minutes of use, and when the computer
+  sleeps. Unplug or reboot keeps them, though the last few minutes before an unplug may
+  be lost. Flashing a new firmware erases the EEPROM, so every count starts at 0 again.
 
 ### Example (TypeScript, WebHID)
 

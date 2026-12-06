@@ -125,5 +125,5 @@ menu and its slots and show what the keyboard holds.
 - **Write the keycode.** A slot with the right IDs but keycode 0 fires nothing.
 - **Don't offer software ID 1** yet, and don't write it.
 - **Never renumber actions.** Retire them instead, or old slots get the wrong labels.
-- **RAM only**, as before: a reboot brings back the compiled-in defaults, and their
-  slots use software ID 0.
+- **The compiled-in defaults** (fresh keyboard, or after a firmware update) use software
+  ID 0 in every slot.

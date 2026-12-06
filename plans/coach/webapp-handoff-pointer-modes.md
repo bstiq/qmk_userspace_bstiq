@@ -167,7 +167,8 @@ If the mode ID is out of range, the count is 0.
 Send `[0x90, 0x1C, 0x06]`. This clears **all** coach stats, not only the pointer mode
 ones: pointer mode times and triggers, plus layer times and triggers, per-key press
 counts, combo counts and macro counts. You can't reset one stat on its own. The reply is
-the request echoed back. Ask the user to confirm before sending it.
+the request echoed back. The reset is saved right away, so it can't be undone by
+unplugging. Ask the user to confirm before sending it.
 
 ## What the numbers mean
 
@@ -198,11 +199,11 @@ depend on being active: every entry counts.
 **Resolution.** Time counts in milliseconds. A quick tap on a mode key does add time, but
 only a few ms, so a trigger count with very little time next to it is normal.
 
-**Stats are lost on power-off (for now).** Every stat goes back to 0 when the keyboard is
-unplugged, restarted or flashed. The webapp can't tell "never used" apart from "just
-restarted". A later firmware version is planned to save stats across power-off. Until
-then, don't build long-term history on these reads unless the webapp keeps its own
-snapshots.
+**Stats survive power-off, not firmware updates.** The keyboard saves the stats after
+5 minutes without input, at least every 30 minutes of use, and when the computer sleeps.
+Unplug or restart keeps them, though the last few minutes before an unplug may be lost.
+Flashing a new firmware erases the EEPROM, so every stat starts at 0 again after an
+update. The webapp can't tell "never used" apart from "just updated".
 
 ## Example (TypeScript, WebHID)
 

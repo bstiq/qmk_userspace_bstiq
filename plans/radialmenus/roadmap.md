@@ -25,7 +25,7 @@ webapp phases are `W`.
 | Swap / move (W1+) | Webapp only, as `set_slot` writes. |
 | Per-menu geometry (F8) | Each menu has its own `dead_zone`, ring 0 width and ring 1 width, plus a `customized` flag (false by default). The settings hold a global geometry after `release_window_ms`; a menu that isn't customized uses it, a customized one uses its own. Built before F2, so the EEPROM layout has them from the start. Every geometry is validated on every set, unused and non-customized menus included. |
 | Library (W2) | Webapp only, no firmware change. Generic actions (ID 1) are not offered until F5. Presets are part of the format. Which apps come first: the webapp agent asks the user. |
-| EEPROM location | **Open**: Argos slot in `post_config.h` vs. a module-owned region below the Argos block (Coach style). Decided in F2. |
+| EEPROM location (F2) | An Argos slot at the front of the Argos block (radial 1536 B, then coach 1024 B), so existing Argos data never moves. Each set writes only the piece it changed, right away. Erased or invalid data loads the compiled-in defaults and saves them. |
 
 ## Data model
 
@@ -86,13 +86,12 @@ and pointer position leave the keyboard, never key presses.
 | W3 | Done. Editor: SVG radial drawing, ring/slot counts, rotation, three-way slot picker, drag and drop, settings panel (uses live x/y to tune the dead zone); write-through sync | |
 | F8 | Done. Per-menu geometry, see [phase8_geometry.md](phase8_geometry.md): a global geometry in the settings, and per menu its own dead zone, ring 0 width, ring 1 width and a `customized` flag that picks between the two (sent with `get_menu` / `set_menu`; clamp derived per menu); handoff in `webapp-handoff-geometry.md` | Menus of different sizes |
 | W6 | Done. Protocol layer follows F8: global geometry in the settings, own geometry and `customized` per menu; drawing and the editor use each menu's effective sizes | Webapp matches the F8 firmware |
-| F2 | EEPROM storage and load; decide the location (open decision above). The set commands from F3 start persisting. | Survives reboot |
-| W4 | Import/export of radial menu data as a versioned JSON file: all 8 menus (or a single menu) with their per-menu geometry and `customized` flag, rings, rotation and slots (keycode, software id, action index), plus the settings (`release_window_ms`, global geometry). Export reads the keyboard with the getters. Import checks the file against `get_info` limits, writes it with `set_settings` / `set_menu` / `set_slot`, and lists anything the firmware rejected (reply ≠ request). No firmware change. | Menus can be backed up, shared, and restored after a reboot before F2 |
+| F2 | Done. EEPROM storage and load, see [phase2_eeprom.md](phase2_eeprom.md): Argos slot at the front, every accepted set saved right away | Survives reboot |
+| W4 | Import/export of radial menu data as one versioned JSON file (no single-menu files): the settings (`release_window_ms`, global geometry) and every menu; a menu's own geometry only if customized; only rings and slots in use; slots as IDs only (keycode, software id, action index). Export reads the keyboard with the getters. Import checks the file against `get_info` limits (writes nothing if it fails), writes it with `set_settings` / `set_menu` / `set_slot`, and lists anything the firmware rejected (reply ≠ request). No firmware change. Spec in `webapp-handoff-import-export.md` | Menus can be backed up, shared, and restored after a firmware update |
 | F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action (moved later) | |
 | F6 | On-keyboard indicator (RGB / `bk_led_matrix`) (moved later) | Usable without the webapp |
 | F7 | Trackpad support (Procyon digitizer path in `digitizer_task_kb`) | |
 | — | Later: submenus, macros/layers in slots, community presets | |
 
-Until F3, menus are changed by editing the compiled-in defaults and reflashing. From F3
-to F2, the webapp edits the menus in RAM only: a reboot brings back the compiled-in
-defaults, and the webapp has to re-send its config after reconnecting if it wants it back.
+Since F2, every accepted set is saved right away and survives a reboot. A firmware update
+(bootmagic erases the EEPROM) brings back the compiled-in defaults.

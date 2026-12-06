@@ -102,8 +102,8 @@ position works either way.
 - Every menu: not customized, own geometry 40 / 40 / 40.
 - Except menu 2 (the 12-slot test menu): customized, own ring 0 is 80 wide.
 
-RAM only, as before: a reboot brings these back. Read the settings and every menu on
-connect.
+These are what a fresh keyboard holds, and what comes back after a firmware update.
+Changes are saved and survive a reboot. Read the settings and every menu on connect.
 
 ## Example (TypeScript, WebHID)
 
