@@ -9,15 +9,16 @@
 #endif
 
 // Distances are in mouse report units, so they scale with DPI and sniping.
+// They are each menu's starting geometry; the webapp can set it per menu.
 
 // Below this distance from the centre no slot is selected; releasing there cancels.
 #ifndef RADIAL_DEAD_ZONE
 #    define RADIAL_DEAD_ZONE 40
 #endif
 
-// Default width of each ring: ring 0 runs from the dead zone's edge to the outer
-// ring (2-ring menus). The ball is clamped at the outer edge of the last ring, so
-// moving back responds right away. The webapp can set each ring's width.
+// Width of each ring: ring 0 runs from the dead zone's edge to the outer ring
+// (2-ring menus). The ball is clamped at the outer edge of the last ring, so
+// moving back responds right away.
 #ifndef RADIAL_RING_DISTANCE
 #    define RADIAL_RING_DISTANCE 40
 #endif

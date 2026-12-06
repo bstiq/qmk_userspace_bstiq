@@ -23,7 +23,8 @@ webapp phases are `W`.
 | Ring widths (F3) | `ring_distance` = ring 0 width, new `outer_ring_distance` = ring 1 width, appended to the settings payload. |
 | Shrinking (F3) | Slot data past a smaller `slot_count` / `ring_count` is kept. Editing the open menu is not a use case. |
 | Swap / move (W1+) | Webapp only, as `set_slot` writes. |
-| Per-menu geometry (F8) | `dead_zone`, ring 0 width and ring 1 width move from the settings into each menu. Built before F2, so the EEPROM layout has them from the start. |
+| Per-menu geometry (F8) | `dead_zone`, ring 0 width and ring 1 width move from the settings into each menu. Built before F2, so the EEPROM layout has them from the start. Settings payload is only `release_window_ms`; geometry is validated on every `set_menu`, unused menus included. |
+| Library (W2) | Webapp only, no firmware change. Generic actions (ID 1) are not offered until F5. Presets are part of the format. Which apps come first: the webapp agent asks the user. |
 | EEPROM location | **Open**: Argos slot in `post_config.h` vs. a module-owned region below the Argos block (Coach style). Decided in F2. |
 
 ## Data model
@@ -60,8 +61,8 @@ Request `[0x90, 0x1E, sub, payload...]`, reply is the same buffer. Big-endian.
 | 01 get_info | — | menu count, max rings, max slots per ring | F1 |
 | 08 set_live | enable | echo | F1 |
 | 09 state (push) | — | menu (0xFF closed), ring, slot (0xFF none; on close, the slot that fired), x i16, y i16 | F1 |
-| 02 get_settings / 03 set_settings | (set: dead_zone, ring_distance, release_window_ms, outer_ring_distance, u16 each) | same 8 bytes | get F4, set + outer F3; F8 leaves only release_window_ms |
-| 04 get_menu / 05 set_menu | menu (set: ring_count, slots0, rot0, slots1, rot1; from F8 + dead_zone, ring_distance, outer_ring_distance u16 each) | same | get F4, set F3, geometry F8 |
+| 02 get_settings / 03 set_settings | (set: release_window_ms u16) | same 2 bytes | get F4, set F3; geometry moved out in F8 |
+| 04 get_menu / 05 set_menu | menu (set: ring_count, slots0, rot0, slots1, rot1, dead_zone, ring_distance, outer_ring_distance; geometry u16 each) | same | get F4, set F3, geometry F8 |
 | 06 get_slot / 07 set_slot | menu, ring, slot (set: keycode, software_id, action) | 6 bytes | get F4, set F3 |
 
 Pushes go out from housekeeping, about every 20 ms while a menu is open plus one on
@@ -79,9 +80,9 @@ and pointer position leave the keyboard, never key presses.
 | W5 | Done. PiP: radial takes over the keymap PiP while open; new small square PiP (ball, highlighted sector, labels) | |
 | F3 | Done. Config protocol, see [phase3_config.md](phase3_config.md): setters, outer ring width | Configurable from the webapp |
 | W1+ | Done. Protocol layer gains the config commands, swap/move; `webapp-handoff-config.md` | |
-| W2 | Software library format (JSON: software id, name, actions by index with keycode) and generic actions list | Library lives only in the webapp |
-| W3 | Editor: SVG radial drawing, ring/slot counts, rotation, three-way slot picker, drag and drop, settings panel (uses live x/y to tune the dead zone); write-through sync | |
-| F8 | Per-menu geometry: each menu gets its own dead zone, ring 0 width and ring 1 width (moved out of the settings, sent with `get_menu` / `set_menu`; clamp derived per menu); handoff update in `webapp-handoff-config.md` | Menus of different sizes |
+| W2 | Done. Software library format (JSON per app: software id, name, actions by permanent index with keycode, presets); labels; loading presets. Generic actions (ID 1) hidden until F5, which defines their list. Spec in `webapp-handoff-library.md` | Library lives only in the webapp |
+| W3 | Done. Editor: SVG radial drawing, ring/slot counts, rotation, three-way slot picker, drag and drop, settings panel (uses live x/y to tune the dead zone); write-through sync | |
+| F8 | Done. Per-menu geometry, see [phase8_geometry.md](phase8_geometry.md): each menu gets its own dead zone, ring 0 width and ring 1 width (moved out of the settings, sent with `get_menu` / `set_menu`; clamp derived per menu); handoff in `webapp-handoff-geometry.md` | Menus of different sizes |
 | W6 | Protocol layer follows F8: geometry read and written per menu with `get_menu` / `set_menu`, settings reduced to `release_window_ms`; drawing and the settings panel use each menu's own sizes | Webapp matches the F8 firmware |
 | F2 | EEPROM storage and load; decide the location (open decision above). The set commands from F3 start persisting. | Survives reboot |
 | W4 | Import/export of radial menu data as a versioned JSON file: all 8 menus (or a single menu) with their per-menu geometry, rings, rotation and slots (keycode, software id, action index), plus `release_window_ms`. Export reads the keyboard with the getters. Import checks the file against `get_info` limits, writes it with `set_settings` / `set_menu` / `set_slot`, and lists anything the firmware rejected (reply ≠ request). No firmware change. | Menus can be backed up, shared, and restored after a reboot before F2 |
