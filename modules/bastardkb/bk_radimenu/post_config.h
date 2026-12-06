@@ -9,7 +9,8 @@
 #endif
 
 // Distances are in mouse report units, so they scale with DPI and sniping.
-// They are each menu's starting geometry; the webapp can set it per menu.
+// They are the starting global geometry, used by every menu that isn't
+// customized, and each menu's own starting geometry. The webapp can change both.
 
 // Below this distance from the centre no slot is selected; releasing there cancels.
 #ifndef RADIAL_DEAD_ZONE

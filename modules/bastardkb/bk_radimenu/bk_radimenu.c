@@ -32,10 +32,17 @@ typedef struct {
     radial_slot_t slots[SLOT_COUNT];
 } radial_ring_t;
 
-// ring_count 0 = menu unused. ring_distance[r] is ring r's width.
+// ring_distance[r] is ring r's width.
+typedef struct {
+    uint16_t dead_zone, ring_distance[RING_COUNT];
+} geometry_t;
+
+// ring_count 0 = menu unused. A menu that isn't customized uses the global
+// geometry; its own is kept for when it is customized again.
 typedef struct {
     uint8_t       ring_count;
-    uint16_t      dead_zone, ring_distance[RING_COUNT];
+    bool          customized;
+    geometry_t    geometry;
     radial_ring_t rings[RING_COUNT];
 } radial_menu_t;
 
@@ -48,17 +55,18 @@ typedef struct {
     pick_t   pick;
 } pick_change_t;
 
-static uint16_t release_window_ms = RADIAL_RELEASE_WINDOW_MS;
+static uint16_t   release_window_ms = RADIAL_RELEASE_WINDOW_MS;
+static geometry_t global_geometry   = {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}};
 
 // A test set covering each shape, clockwise from up. Letters and digits only,
 // so testing types visible text and never triggers the browser. The 12-slot
-// menu gets a wider ring, since its slots are narrow.
+// menu is customized with a wider ring, since its slots are narrow.
 static radial_menu_t menus[MENU_COUNT] = {
-    {1, RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}, {{4, 0, {{KC_N}, {KC_E}, {KC_S}, {KC_W}}}}},
-    {2, RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}, {{4, 1, {{KC_1}, {KC_2}, {KC_3}, {KC_4}}}, {8, 0, {{KC_M}, {KC_N}, {KC_O}, {KC_P}, {KC_Q}, {KC_R}, {KC_S}, {KC_NO}}}}},
-    {1, RADIAL_DEAD_ZONE, {2 * RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}, {{12, 0, {{KC_A}, {KC_B}, {KC_C}, {KC_D}, {KC_E}, {KC_F}, {KC_G}, {KC_H}, {KC_I}, {KC_J}, {KC_K}, {KC_L}}}}},
-    {1, RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}, {{2, 1, {{KC_Y}, {KC_Z}}}}},
-    [4 ... MENU_COUNT - 1] = {0, RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}},
+    {1, false, {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}}, {{4, 0, {{KC_N}, {KC_E}, {KC_S}, {KC_W}}}}},
+    {2, false, {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}}, {{4, 1, {{KC_1}, {KC_2}, {KC_3}, {KC_4}}}, {8, 0, {{KC_M}, {KC_N}, {KC_O}, {KC_P}, {KC_Q}, {KC_R}, {KC_S}, {KC_NO}}}}},
+    {1, true, {RADIAL_DEAD_ZONE, {2 * RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}}, {{12, 0, {{KC_A}, {KC_B}, {KC_C}, {KC_D}, {KC_E}, {KC_F}, {KC_G}, {KC_H}, {KC_I}, {KC_J}, {KC_K}, {KC_L}}}}},
+    {1, false, {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}}, {{2, 1, {{KC_Y}, {KC_Z}}}}},
+    [4 ... MENU_COUNT - 1] = {0, false, {RADIAL_DEAD_ZONE, {RADIAL_RING_DISTANCE, RADIAL_RING_DISTANCE}}},
 };
 
 static uint8_t open_menu = NONE;
@@ -76,11 +84,16 @@ static bool     moved;                  // x/y changed since the last push
 static pick_t   fired = {NONE, NONE};   // what the close push reports
 static uint16_t last_push;
 
+static const geometry_t *geometry_of(const radial_menu_t *menu) {
+    return menu->customized ? &menu->geometry : &global_geometry;
+}
+
 static pick_t pick_from_buffer(void) {
     const radial_menu_t *menu  = &menus[open_menu];
+    const geometry_t    *g     = geometry_of(menu);
     int32_t              d2    = (int32_t)x * x + (int32_t)y * y;
-    int32_t              inner = menu->dead_zone;
-    int32_t              outer = inner + menu->ring_distance[0];
+    int32_t              inner = g->dead_zone;
+    int32_t              outer = inner + g->ring_distance[0];
     // A webapp write can empty the open menu: its slot counts may then be 0.
     if (!menu->ring_count || d2 < inner * inner) {
         return (pick_t){NONE, NONE};
@@ -155,8 +168,9 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
     y += report.y;
     // Clamp just past the outer ring, so moving back responds right away.
     const radial_menu_t *menu  = &menus[open_menu];
-    int32_t              clamp = menu->dead_zone + menu->ring_distance[0];
-    if (menu->ring_count > 1) clamp += menu->ring_distance[1];
+    const geometry_t    *g     = geometry_of(menu);
+    int32_t              clamp = g->dead_zone + g->ring_distance[0];
+    if (menu->ring_count > 1) clamp += g->ring_distance[1];
     int32_t length2 = (int32_t)x * x + (int32_t)y * y;
     if (length2 > clamp * clamp) {
         float scale = clamp / sqrtf(length2);
@@ -206,6 +220,23 @@ void bk_radimenu_stop_live(void) {
     live = false;
 }
 
+// Geometry on the wire: dead_zone, ring 0 width, ring 1 width, u16 BE each.
+// Each must be ≥ 1. x/y are int16 and take one report's motion before
+// clamping, so the sum keeps headroom.
+static bool read_geometry(const uint8_t *p, geometry_t *g) {
+    *g = (geometry_t){p[0] << 8 | p[1], {p[2] << 8 | p[3], p[4] << 8 | p[5]}};
+    return g->dead_zone && g->ring_distance[0] && g->ring_distance[1] && (uint32_t)g->dead_zone + g->ring_distance[0] + g->ring_distance[1] <= INT16_MAX / 2;
+}
+
+static void write_geometry(uint8_t *p, const geometry_t *g) {
+    p[0] = g->dead_zone >> 8;
+    p[1] = g->dead_zone;
+    p[2] = g->ring_distance[0] >> 8;
+    p[3] = g->ring_distance[0];
+    p[4] = g->ring_distance[1] >> 8;
+    p[5] = g->ring_distance[1];
+}
+
 bool bk_radimenu_dispatch_command(uint8_t *data) {
     switch (data[0]) {
         case argos_id_radial_get_info: // menu count, max rings, max slots per ring
@@ -215,15 +246,19 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
             return true;
         // Each set stores only a fully valid request, then replies like its get.
         case argos_id_radial_set_settings:
-        case argos_id_radial_get_settings: // release_window_ms; any value is valid
-            if (data[0] == argos_id_radial_set_settings) {
+        case argos_id_radial_get_settings: { // release_window_ms (any value), global geometry
+            geometry_t g;
+            if (data[0] == argos_id_radial_set_settings && read_geometry(&data[3], &g)) {
                 release_window_ms = data[1] << 8 | data[2];
+                global_geometry   = g;
             }
             data[1] = release_window_ms >> 8;
             data[2] = release_window_ms;
+            write_geometry(&data[3], &global_geometry);
             return true;
+        }
         case argos_id_radial_set_menu:
-        case argos_id_radial_get_menu: { // data[1] = menu; ring_count, slot_count + rotation per ring, dead_zone, ring_distance per ring
+        case argos_id_radial_get_menu: { // data[1] = menu; ring_count, slot_count + rotation per ring, own geometry, customized
             if (data[1] >= MENU_COUNT) {
                 return false;
             }
@@ -235,17 +270,13 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
                     uint8_t slots = data[3 + r * 2];
                     valid &= slots <= SLOT_COUNT && (r >= data[2] || slots >= 2);
                 }
-                // Geometry is checked even for unused menus, so every menu always has a valid one.
-                // x/y are int16 and take one report's motion before clamping: keep headroom.
-                uint16_t dead_zone = data[7] << 8 | data[8];
-                uint16_t ring0     = data[9] << 8 | data[10];
-                uint16_t ring1     = data[11] << 8 | data[12];
-                valid &= dead_zone && ring0 && ring1 && (uint32_t)dead_zone + ring0 + ring1 <= INT16_MAX / 2;
+                // Checked even for unused or non-customized menus, so every menu always holds a valid one.
+                geometry_t g;
+                valid &= read_geometry(&data[7], &g);
                 if (valid) {
-                    m->ring_count       = data[2];
-                    m->dead_zone        = dead_zone;
-                    m->ring_distance[0] = ring0;
-                    m->ring_distance[1] = ring1;
+                    m->ring_count = data[2];
+                    m->geometry   = g;
+                    m->customized = data[13] != 0;
                     for (uint8_t r = 0; r < RING_COUNT; r++) {
                         m->rings[r].slot_count = data[3 + r * 2];
                         m->rings[r].rotation   = data[4 + r * 2] != 0;
@@ -257,12 +288,8 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
                 data[3 + r * 2] = m->rings[r].slot_count;
                 data[4 + r * 2] = m->rings[r].rotation;
             }
-            data[7]  = m->dead_zone >> 8;
-            data[8]  = m->dead_zone;
-            data[9]  = m->ring_distance[0] >> 8;
-            data[10] = m->ring_distance[0];
-            data[11] = m->ring_distance[1] >> 8;
-            data[12] = m->ring_distance[1];
+            write_geometry(&data[7], &m->geometry);
+            data[13] = m->customized;
             return true;
         }
         case argos_id_radial_set_slot:
