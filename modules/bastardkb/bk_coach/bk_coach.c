@@ -24,7 +24,7 @@ typedef struct {
     uint32_t triggers; // times it became active
 } coach_usage_t;
 
-// RAM only for now. Everything is recorded on the USB half.
+// Recorded and saved to the Argos EEPROM slot on the USB half.
 static struct {
     uint32_t      key_presses[MATRIX_ROWS][MATRIX_COLS]; // physical presses, both halves
     coach_usage_t layers[DYNAMIC_KEYMAP_LAYER_COUNT];
@@ -39,8 +39,12 @@ static struct {
     } breaks;
 } coach;
 
+_Static_assert(sizeof(coach) <= ARGOS_SIZE_COACH, "coach stats overflow their Argos EEPROM slot");
+
 static bool     coach_has_input;  // false until the first input, and again after suspend
 static uint32_t coach_last_input; // time of the last key press or pointer motion
+static uint32_t coach_last_save;
+static bool     coach_idle_saved; // saved since the last input
 static uint32_t coach_last_tick;
 static uint8_t  coach_layer;      // highest layer on the previous tick
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
@@ -75,7 +79,23 @@ static void bk_coach_end_break(void) {
 static void bk_coach_note_input(void) {
     bk_coach_end_break();
     coach_has_input  = true;
+    coach_idle_saved = false;
     coach_last_input = timer_read32();
+}
+
+// QMK skips the write when nothing changed since the last save.
+static void bk_coach_save(void) {
+    uint32_t start = timer_read32();
+    argos_write_eeprom(ARGOS_OFFSET_COACH, &coach, sizeof(coach));
+    coach_last_save = timer_read32();
+    uprintf("coach: saved in %lu ms\n", TIMER_DIFF_32(coach_last_save, start));
+}
+
+void keyboard_post_init_bk_coach(void) {
+    // An erased EEPROM reads as zeros, the right starting state.
+    if (is_keyboard_master()) {
+        argos_read_eeprom(ARGOS_OFFSET_COACH, &coach, sizeof(coach));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +208,13 @@ void housekeeping_task_bk_coach(void) {
     bk_coach_track("pointer mode", coach.pointer_modes, MODE_LAST, &coach_pointer_mode, bkpd_mode_get_active_id(), active_ms);
 #endif
 
+    // Save once per idle period, and during long sessions at a short pause.
+    uint32_t quiet = timer_elapsed32(coach_last_input);
+    if ((!coach_idle_saved && quiet >= COACH_SAVE_IDLE_MS) || (quiet >= COACH_SAVE_PAUSE_MS && timer_elapsed32(coach_last_save) >= COACH_SAVE_MAX_INTERVAL_MS)) {
+        bk_coach_save();
+        coach_idle_saved = quiet >= COACH_SAVE_IDLE_MS;
+    }
+
     // If several change on one tick, the endpoint is busy after the first: the
     // others go on the following ticks.
     bk_coach_push(argos_id_coach_layer_changed, coach_layer, &pip_layer);
@@ -203,6 +230,10 @@ void suspend_power_down_bk_coach(void) {
     // the next input after wake-up.
     bk_coach_end_break();
     coach_has_input = false;
+    // Housekeeping doesn't run while asleep. Later calls find nothing to write.
+    if (is_keyboard_master()) {
+        bk_coach_save();
+    }
 }
 
 void suspend_wakeup_init_bk_coach(void) {
@@ -283,6 +314,7 @@ bool bk_coach_dispatch_command(uint8_t *data) {
             return true;
         case argos_id_coach_reset:
             memset(&coach, 0, sizeof(coach));
+            bk_coach_save(); // or a reboot would bring the stats back
             uprintf("coach: reset\n");
             return true;
         default:

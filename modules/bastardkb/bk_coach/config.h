@@ -17,3 +17,16 @@
 #ifndef COACH_BREAK_MAX_MS
 #    define COACH_BREAK_MAX_MS 7200000 // 2 hours
 #endif
+
+// Stats are saved once the keyboard has been idle this long...
+#ifndef COACH_SAVE_IDLE_MS
+#    define COACH_SAVE_IDLE_MS 300000 // 5 minutes
+#endif
+// ...or, during long sessions, this long after the last save, at the next
+// pause in input of COACH_SAVE_PAUSE_MS, so the save stall isn't felt.
+#ifndef COACH_SAVE_MAX_INTERVAL_MS
+#    define COACH_SAVE_MAX_INTERVAL_MS 1800000 // 30 minutes
+#endif
+#ifndef COACH_SAVE_PAUSE_MS
+#    define COACH_SAVE_PAUSE_MS 2000
+#endif

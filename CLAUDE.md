@@ -44,6 +44,7 @@ If ANY of the following are true, **stop and ask** (use `AskUserQuestion`):
 
 Do NOT ask about things you can determine from reading the code or plans.
 One round of questions max — batch them together.
+When an option places data (EEPROM slot, struct field, offset), say in the option what else moves with it.
 
 ### Phase 2 — Explicit Plan
 
