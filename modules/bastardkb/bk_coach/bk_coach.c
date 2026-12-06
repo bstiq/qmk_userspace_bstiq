@@ -101,10 +101,12 @@ bool process_record_bk_coach(uint16_t keycode, keyrecord_t *record) {
     }
     if (record->event.type == COMBO_EVENT) {
         // Argos combos always carry a keycode, so QMK never tells us the combo
-        // index: count it against the first enabled combo with that keycode.
+        // index. QMK marks the combo active before processing its press and
+        // clears it after the release, so the one that fired is the active one
+        // with this keycode (the first, if two such combos are held at once).
         for (uint8_t i = 0; i < ARGOS_COMBO_ENTRIES; i++) {
             combo_t combo = argos_combo_get(i);
-            if (!combo.disabled && combo.keycode == keycode) {
+            if (combo.active && combo.keycode == keycode) {
                 coach.combo_triggers[i]++;
                 uprintf("coach: combo %u\n", i);
                 break;

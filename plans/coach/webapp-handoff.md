@@ -2,8 +2,9 @@
 
 How the webapp reads coach stats from the keyboard over raw HID. This first version
 covers only **key presses**. Layer time and layer triggers are in
-[webapp-handoff-layers.md](webapp-handoff-layers.md). The other reads (pointer mode
-time, combos, macros) are defined in `modules/bastardkb/bk_coach/bk_coach.h` and will
+[webapp-handoff-layers.md](webapp-handoff-layers.md), combo triggers in
+[webapp-handoff-combos.md](webapp-handoff-combos.md). The other reads (pointer mode
+time, macros) are defined in `modules/bastardkb/bk_coach/bk_coach.h` and will
 be documented later.
 
 ## Transport
