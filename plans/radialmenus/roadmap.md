@@ -84,7 +84,7 @@ and pointer position leave the keyboard, never key presses.
 | F8 | Per-menu geometry: each menu gets its own dead zone, ring 0 width and ring 1 width (moved out of the settings, sent with `get_menu` / `set_menu`; clamp derived per menu); handoff update in `webapp-handoff-config.md` | Menus of different sizes |
 | W6 | Protocol layer follows F8: geometry read and written per menu with `get_menu` / `set_menu`, settings reduced to `release_window_ms`; drawing and the settings panel use each menu's own sizes | Webapp matches the F8 firmware |
 | F2 | EEPROM storage and load; decide the location (open decision above). The set commands from F3 start persisting. | Survives reboot |
-| W4 | Import/export (versioned JSON, keeps software id and action index) | |
+| W4 | Import/export of radial menu data as a versioned JSON file: all 8 menus (or a single menu) with their per-menu geometry, rings, rotation and slots (keycode, software id, action index), plus `release_window_ms`. Export reads the keyboard with the getters. Import checks the file against `get_info` limits, writes it with `set_settings` / `set_menu` / `set_slot`, and lists anything the firmware rejected (reply ≠ request). No firmware change. | Menus can be backed up, shared, and restored after a reboot before F2 |
 | F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action (moved later) | |
 | F6 | On-keyboard indicator (RGB / `bk_led_matrix`) (moved later) | Usable without the webapp |
 | F7 | Trackpad support (Procyon digitizer path in `digitizer_task_kb`) | |
