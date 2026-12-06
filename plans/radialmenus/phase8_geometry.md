@@ -76,4 +76,5 @@ No new file, no `rules.mk` change, no EEPROM.
 ## Status
 
 Built 2026-12-06, compiles on bwpo. Global geometry and `customized` added the same day,
-compiles on bwpo. Awaiting the hidapi script and hand test.
+compiles on bwpo. Hand test (check 3) confirmed 2026-12-06. The hidapi script (check 2)
+was not run; W6 exercises the same commands from the webapp.

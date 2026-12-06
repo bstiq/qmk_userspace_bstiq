@@ -51,3 +51,7 @@ Things measured:
 - frequency of keys, including per layer (need key number (0...58*2 (unsplit)) + layer number (0...12)) -> can be stored efficiently
 - time spent on trackball (ms) + distance -> optimal storage? ms + s?
 - amount of times used macros and combos 
+
+## Cancelled
+
+- **Section freeze on overflow** (2026-12-06): stop counting a whole section once one of its counters is full, so ratios stay valid. Cancelled: it will never happen in practice. Key presses (u32) take about 1,000 years to fill, and layer and pointer time about 136 years. Combos and macros (u16) are used too rarely to fill.
