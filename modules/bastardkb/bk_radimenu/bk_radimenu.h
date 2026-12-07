@@ -46,3 +46,7 @@ bool bk_radimenu_dispatch_command(uint8_t *data);
 
 // Called by Argos on USB reset: the host has to send set_live(1) again.
 void bk_radimenu_stop_live(void);
+
+// Called by Argos first in its RGB indicators. Returns true when it painted
+// (a menu is open or a fire is flashing), so Argos skips its own.
+bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max);

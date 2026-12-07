@@ -46,3 +46,24 @@
 #ifndef RADIAL_RELEASE_WINDOW_MS
 #    define RADIAL_RELEASE_WINDOW_MS 150
 #endif
+
+// LED compass: a 3x3 block of keys on each half, centred on this key (row
+// within a half). Defaults to the home-row middle finger on Charybdis and Dilemma.
+#ifndef RADIAL_COMPASS_ROW
+#    define RADIAL_COMPASS_ROW (MATRIX_ROWS / 2 - 3)
+#endif
+#ifndef RADIAL_COMPASS_COL
+#    define RADIAL_COMPASS_COL (MATRIX_COLS - 3)
+#endif
+
+#ifndef RADIAL_RING0_HSV
+#    define RADIAL_RING0_HSV HSV_CYAN
+#endif
+#ifndef RADIAL_RING1_HSV
+#    define RADIAL_RING1_HSV HSV_MAGENTA
+#endif
+
+// How long the fired key stays lit, in white.
+#ifndef RADIAL_FLASH_MS
+#    define RADIAL_FLASH_MS 300
+#endif

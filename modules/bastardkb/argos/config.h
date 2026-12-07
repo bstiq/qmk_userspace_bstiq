@@ -44,7 +44,7 @@
 #define WEAR_LEVELING_BACKING_SIZE (WEAR_LEVELING_LOGICAL_SIZE * 4)
 
 // Values are assigned by split_transaction_ids.h; never auto-number these IDs.
-#define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH, BK_SPLIT_TRANSACTION_RESERVED_30
+#define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH, RPC_ID_RADIAL_SYNC
 
 // Keep both the transaction layout and shared-memory layout identical when
 // optional modules such as bk_led_matrix are added on only one half.

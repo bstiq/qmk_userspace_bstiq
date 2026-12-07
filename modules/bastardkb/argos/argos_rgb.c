@@ -5,6 +5,9 @@
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
 #    include "bk_pointing_device.h"
 #endif
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+#    include "bk_radimenu.h"
+#endif
 
 #if defined(RGBLIGHT_ENABLE) || defined(RGB_MATRIX_ENABLE)
 
@@ -74,6 +77,12 @@ void argos_rgb_caps_lock_indicator_enable(uint8_t led_min, uint8_t led_max){
 
 // Layer state indicator
 bool rgb_matrix_indicators_advanced_argos(uint8_t led_min, uint8_t led_max) {
+#    ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+    // An open radial menu owns the LEDs.
+    if (bk_radimenu_rgb_indicators(led_min, led_max)) {
+        return true;
+    }
+#    endif
 #    ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
     // if the pointing module is already changing the DPI settings, it will handle custom RGB indicators
     if (bkpd_is_changing_dpi_settings()) {

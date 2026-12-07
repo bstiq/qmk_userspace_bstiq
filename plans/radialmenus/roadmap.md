@@ -89,7 +89,7 @@ and pointer position leave the keyboard, never key presses.
 | F2 | Done. EEPROM storage and load, see [phase2_eeprom.md](phase2_eeprom.md): Argos slot at the front, every accepted set saved right away | Survives reboot |
 | W4 | Import/export of radial menu data as one versioned JSON file (no single-menu files): the settings (`release_window_ms`, global geometry) and every menu; a menu's own geometry only if customized; only rings and slots in use; slots as IDs only (keycode, software id, action index). Export reads the keyboard with the getters. Import checks the file against `get_info` limits (writes nothing if it fails), writes it with `set_settings` / `set_menu` / `set_slot`, and lists anything the firmware rejected (reply ≠ request). No firmware change. Spec in `webapp-handoff-import-export.md` | Menus can be backed up, shared, and restored after a firmware update |
 | F5 | Generic actions (software ID 1): undo/redo per OS, repeat last action (moved later) | |
-| F6 | On-keyboard indicator (RGB / `bk_led_matrix`) (moved later) | Usable without the webapp |
+| F6 | In progress. On-keyboard indicator, see [phase6_indicator.md](phase6_indicator.md): RGB matrix compass on both halves, one color per ring, flash on fire | Usable without the webapp |
 | F7 | Trackpad support (Procyon digitizer path in `digitizer_task_kb`) | |
 | — | Later: submenus, macros/layers in slots, community presets | |
 

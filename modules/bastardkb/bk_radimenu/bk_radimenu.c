@@ -28,6 +28,8 @@
 #include "bk_radimenu.h"
 #include "introspection.h"
 #include "raw_hid.h"
+#include "split_util.h"
+#include "transactions.h"
 #include "usb_descriptor.h"
 #include "usb_main.h"
 
@@ -114,6 +116,17 @@ static bool     moved;                  // x/y changed since the last push
 static pick_t   fired = {NONE, NONE};   // what the close push reports
 static uint16_t last_push;
 
+// What the LED compass shows, painted the same way on both halves. The master
+// works out the angle and sends the whole struct: the menus live on its side only.
+enum { LED_OFF, LED_CENTRE, LED_AIM, LED_FLASH };
+typedef struct {
+    uint8_t  state, ring;
+    uint16_t angle; // the slot's centre, degrees clockwise from up
+} radial_led_t;
+
+static radial_led_t led, led_sent;
+static uint16_t     flash_start;
+
 static const geometry_t *geometry_of(const radial_menu_t *menu) {
     return menu->customized ? &menu->geometry : &radial.global_geometry;
 }
@@ -141,7 +154,15 @@ static void write_menu_eeprom(const void *part, uint16_t size) {
     argos_write_eeprom(ARGOS_OFFSET_RADIAL + ((const uint8_t *)part - (const uint8_t *)&radial), part, size);
 }
 
+// The other half paints what the master sends.
+static void led_sync_handler(uint8_t in_size, const void *in, uint8_t out_size, void *out) {
+    if (in_size == sizeof(led)) {
+        memcpy(&led, in, sizeof(led));
+    }
+}
+
 void keyboard_post_init_bk_radimenu(void) {
+    transaction_register_rpc(RPC_ID_RADIAL_SYNC, led_sync_handler);
     // Menus are only opened and configured on the USB half.
     if (!is_keyboard_master()) {
         return;
@@ -192,6 +213,16 @@ static pick_t pick_before_window(void) {
     return (pick_t){NONE, NONE};
 }
 
+// Point the LED compass at a pick of the open menu; no slot lights the centre.
+static void led_show(pick_t p, uint8_t state) {
+    if (p.slot == NONE) {
+        led = (radial_led_t){LED_CENTRE};
+        return;
+    }
+    const radial_ring_t *ring = &radial.menus[open_menu].rings[p.ring];
+    led = (radial_led_t){state, p.ring, (2 * p.slot + ring->rotation) * 180 / ring->slot_count};
+}
+
 bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
     if (keycode < RADIAL1 || keycode >= RADIAL1 + MENU_COUNT) {
         return true;
@@ -208,6 +239,7 @@ bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
         current       = (pick_t){NONE, NONE};
         history_next  = 0;
         history_count = 0;
+        led           = (radial_led_t){LED_CENTRE};
         uprintf("radimenu: open %u\n", menu);
     } else {
         if (menu != open_menu) {
@@ -215,8 +247,11 @@ bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
         }
         fired = pick_before_window();
         if (fired.slot == NONE) {
+            led = (radial_led_t){LED_OFF};
             uprintf("radimenu: cancel\n");
         } else {
+            led_show(fired, LED_FLASH);
+            flash_start = timer_read();
             uprintf("radimenu: fire ring %u slot %u\n", fired.ring, fired.slot);
             argos_keycode_tap(radial.menus[menu].rings[fired.ring].slots[fired.slot].keycode);
         }
@@ -254,6 +289,7 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
         history[history_next] = (pick_change_t){timer_read(), p};
         history_next          = (history_next + 1) % HISTORY_SIZE;
         if (history_count < HISTORY_SIZE) history_count++;
+        led_show(p, LED_AIM);
         pending = true;
         uprintf("radimenu: ring %u slot %u (x %d, y %d)\n", p.ring, p.slot, x, y);
     }
@@ -267,7 +303,18 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
 // On close, ring/slot are the ones that fired. A skipped push stays owed, so
 // the close push is delayed, never lost.
 void housekeeping_task_bk_radimenu(void) {
-    if (!live || !is_keyboard_master()) {
+    if (!is_keyboard_master()) {
+        return;
+    }
+    if (led.state == LED_FLASH && timer_elapsed(flash_start) >= RADIAL_FLASH_MS) {
+        led.state = LED_OFF;
+    }
+    // A failed send is retried next tick. With the other half unplugged, each
+    // send would wait for the transport timeout, so don't try.
+    if (memcmp(&led, &led_sent, sizeof(led)) && is_transport_connected() && transaction_rpc_send(RPC_ID_RADIAL_SYNC, sizeof(led), &led)) {
+        led_sent = led;
+    }
+    if (!live) {
         return;
     }
     if (!pending && !(moved && timer_elapsed(last_push) >= PUSH_INTERVAL_MS)) {
@@ -290,6 +337,52 @@ void housekeeping_task_bk_radimenu(void) {
 void bk_radimenu_stop_live(void) {
     live = false;
 }
+
+#ifdef RGB_MATRIX_ENABLE
+// The key around the centre whose direction is closest to led.angle. Positions
+// come from the LED layout, so the mirrored half and column stagger just work.
+static uint8_t compass_key(uint8_t row, uint8_t centre) {
+    const led_point_t *c    = &g_led_config.point[centre];
+    uint8_t            best = NO_LED;
+    float              best_diff = 360.0f;
+    for (uint8_t r = row - 1; r <= row + 1; r++) {
+        for (uint8_t col = RADIAL_COMPASS_COL - 1; col <= RADIAL_COMPASS_COL + 1; col++) {
+            uint8_t i = g_led_config.matrix_co[r][col];
+            if (i == NO_LED || i == centre) continue;
+            // 0 = up, clockwise; LED y grows downward.
+            float angle = atan2f(g_led_config.point[i].x - c->x, c->y - g_led_config.point[i].y) * 180.0f / (float)M_PI;
+            float diff  = fabsf(fmodf(angle - led.angle + 540.0f, 360.0f) - 180.0f);
+            if (diff < best_diff) {
+                best      = i;
+                best_diff = diff;
+            }
+        }
+    }
+    return best;
+}
+
+bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max) {
+    if (led.state == LED_OFF) {
+        return false;
+    }
+    hsv_t hsv = led.state == LED_FLASH ? (hsv_t){HSV_WHITE} : led.ring ? (hsv_t){RADIAL_RING1_HSV} : (hsv_t){RADIAL_RING0_HSV};
+    hsv.v     = rgb_matrix_get_val();
+    rgb_t rgb = hsv_to_rgb(hsv);
+    for (uint8_t i = led_min; i < led_max; i++) {
+        rgb_matrix_set_color(i, 0, 0, 0);
+    }
+    // Same compass on both halves; each half only paints its own LEDs.
+    for (uint8_t row = RADIAL_COMPASS_ROW; row < MATRIX_ROWS; row += MATRIX_ROWS / 2) {
+        uint8_t centre = g_led_config.matrix_co[row][RADIAL_COMPASS_COL];
+        if (centre == NO_LED) continue;
+        uint8_t lit = led.state == LED_CENTRE ? centre : compass_key(row, centre);
+        if (lit >= led_min && lit < led_max) {
+            rgb_matrix_set_color(lit, rgb.r, rgb.g, rgb.b);
+        }
+    }
+    return true;
+}
+#endif
 
 // Geometry on the wire: dead_zone, ring 0 width, ring 1 width, u16 BE each.
 static geometry_t read_geometry(const uint8_t *p) {
