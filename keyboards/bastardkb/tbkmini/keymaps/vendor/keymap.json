@@ -1,5 +1,6 @@
 {
     "modules": [
+        "bastardkb/bk_coach",
         "bastardkb/argos"
     ]
 }

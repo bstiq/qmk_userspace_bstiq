@@ -103,6 +103,7 @@ static void bk_coach_note_input(void) {
 // QMK skips the write when nothing changed since the last save.
 static void bk_coach_save(void) {
     uint32_t start = timer_read32();
+    (void)start; // only uprintf reads it, and it compiles out without CONSOLE_ENABLE
     argos_write_eeprom(ARGOS_OFFSET_COACH, &coach, sizeof(coach));
     coach_last_save = timer_read32();
     uprintf("coach: saved in %lu ms\n", TIMER_DIFF_32(coach_last_save, start));

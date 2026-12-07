@@ -1,5 +1,7 @@
 {
     "modules": [
+        "bastardkb/bk_coach",
+        "bastardkb/bk_radimenu",
         "bastardkb/bk_pointing_device",
         "bastardkb/argos"
     ],
