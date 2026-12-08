@@ -188,7 +188,7 @@ so cache them for the session. Re-read only the values when the page is opened a
 |---|---|---|---|---|---|---|---|
 | 0 | Example number | number | no | 0 | 1000 | 500 | 1 |
 | 1 | Example signed | number | yes | -50 | 50 | 0 | 5 |
-| 2 | Example toggle | toggle | no | 0 | 1 | 1 | 0 (= 1) |
+| 2 | Example orange LEDs | toggle | no | 0 | 1 | 0 | 0 (= 1) |
 | 3 | Example slider | slider | no | 0 | 100 | 50 | 10 |
 | 4 | Example enum | enum | no | 0 | 2 | 0 | 0 (= 1) |
 

@@ -20,15 +20,17 @@
 
 #pragma once
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "quantum.h"
 
 // User settings: a module registers its own 32-bit settings, Argos saves them
 // and lets the webapp list, read and edit them. See bk_user_example for a template.
 // A toggle uses max = 1. An enum uses min = 0 and max = last option index.
 // Values live on the master; the slave half registers too but runs on defaults.
 
-enum argos_user_type { ARGOS_USER_NUMBER, ARGOS_USER_TOGGLE, ARGOS_USER_SLIDER, ARGOS_USER_ENUM };
+// Settings saved across all modules: the Argos EEPROM block holds this many records.
+#define BK_USER_SETTINGS_MAX 32
+
+enum bk_user_settings_type { BK_USER_SETTINGS_NUMBER, BK_USER_SETTINGS_TOGGLE, BK_USER_SETTINGS_SLIDER, BK_USER_SETTINGS_ENUM };
 
 typedef struct {
     const char        *name;            // up to 27 chars reach the webapp
@@ -36,19 +38,57 @@ typedef struct {
     uint32_t           min, max, def, step; // read as int32_t when is_signed; step 0 = 1
     uint8_t            type;
     bool               is_signed;
-} argos_user_setting_t;
+} bk_user_settings_entry_t;
 
-typedef struct argos_user_group {
-    const argos_user_setting_t *settings;
-    uint32_t                   *values; // filled by argos_user_register, then kept up to date
-    uint8_t                     count;
+// QMK hooks a module hands over with its group, same signatures as QMK's. Every field is
+// optional. bk_user_settings calls them for each group in registration order, at its own
+// place in the keymap's modules list. keyboard_pre_init, keyboard_post_init and
+// pointing_device_init stay native hooks of the module: they run before it registers.
+typedef struct {
+    bool (*pre_process_record)(uint16_t keycode, keyrecord_t *record);
+    bool (*process_record)(uint16_t keycode, keyrecord_t *record);
+    void (*post_process_record)(uint16_t keycode, keyrecord_t *record);
+    void (*housekeeping_task)(void);
+    void (*suspend_power_down)(void);
+    void (*suspend_wakeup_init)(void);
+    bool (*shutdown)(bool jump_to_bootloader);
+#ifdef OS_DETECTION_ENABLE
+    bool (*process_detected_host_os)(os_variant_t os);
+#endif
+    layer_state_t (*default_layer_state_set)(layer_state_t state);
+    layer_state_t (*layer_state_set)(layer_state_t state);
+#ifdef LED_MATRIX_ENABLE
+    bool (*led_matrix_indicators)(void);
+    bool (*led_matrix_indicators_advanced)(uint8_t led_min, uint8_t led_max);
+#endif
+#ifdef RGB_MATRIX_ENABLE
+    bool (*rgb_matrix_indicators)(void);
+    bool (*rgb_matrix_indicators_advanced)(uint8_t led_min, uint8_t led_max);
+#endif
+#ifdef POINTING_DEVICE_ENABLE
+    report_mouse_t (*pointing_device_task)(report_mouse_t mouse_report);
+#endif
+} bk_user_settings_hooks_t;
+
+typedef struct bk_user_settings_group {
+    const char                     *name;   // module name, the webapp's heading: up to 27 chars, keep it unique
+    const bk_user_settings_entry_t *settings;
+    uint32_t                       *values; // filled by bk_user_settings_register, then kept up to date
+    uint8_t                         count;  // may be 0 for a group with hooks only
+    uint8_t                         first;  // set by bk_user_settings: global index of settings[0]
     bool (*on_set)(uint8_t index, uint32_t *value); // optional: may clamp *value, or return false to reject
-    struct argos_user_group *next;                  // set by Argos
-} argos_user_group_t;
+    const bk_user_settings_hooks_t *hooks;          // optional
+    struct bk_user_settings_group  *next;           // set by bk_user_settings
+} bk_user_settings_group_t;
 
 // Call once from the module's keyboard_post_init_*. The group must stay alive (static).
 // Settings past the 32nd keep their default and are not shown in the webapp.
-void argos_user_register(argos_user_group_t *group);
+void bk_user_settings_register(bk_user_settings_group_t *group);
+
+// For a module changing its own setting. Checks range and step like a webapp set, then
+// stores and saves it (on_set is not called). Returns false, values[] unchanged, when the
+// value is rejected. Writes EEPROM on every change: don't call it every tick.
+bool bk_user_settings_save(bk_user_settings_group_t *group, uint8_t index, uint32_t value);
 
 // Argos sub-commands, sent as [ARGOS_CMD_PREFIX, argos_id_user, sub, index, ...].
 // The index is echoed, values are big-endian. An out-of-range index replies zeros.
@@ -59,7 +99,8 @@ enum argos_user_command_id {
     argos_id_user_get_option_name = 0x04,
     argos_id_user_get_value       = 0x05,
     argos_id_user_set_value       = 0x06,
+    argos_id_user_get_group_name  = 0x07,
 };
 
 // data[0] is the sub-command. Returns true when the reply should be sent.
-bool argos_user_dispatch_command(uint8_t *data);
+bool bk_user_settings_dispatch_command(uint8_t *data);

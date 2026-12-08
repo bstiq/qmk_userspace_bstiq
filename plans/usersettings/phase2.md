@@ -7,7 +7,8 @@ that turns every LED orange.
 ## Scope
 
 In: a const hooks struct per group, forwarding in `bk_user_settings`, an orange-LED test in
-`bk_user_example`, the rename of the phase 1 API to the `bk_user_settings_` prefix.
+`bk_user_example`, the rename of the phase 1 API to the `bk_user_settings_` prefix,
+`bk_user_settings_save` so a module can change and save its own values.
 
 Out: any change to the wire format or the EEPROM layout, and any `argos` module change
 beyond the one renamed call. No webapp change (one test name changes in the handoff table,
@@ -25,6 +26,7 @@ see Files).
 | `keyboard_post_init` | Stays native: it is where the module registers, and `bk_user_settings`'s own post-init runs before the user module's |
 | Split for the test | **A**: values stay on the master (phase 1), so only the USB half turns orange. No sync |
 | Names | The public API takes the `bk_user_settings_` prefix (see Rename). Registration never went through the `argos` module: `argos_user_*` was only a name prefix |
+| Saving from a module | `bk_user_settings_save(group, index, value)`: same range and step checks as a webapp set, then store and write the 4 bytes (see Save) |
 
 ## Rename (phase 1 API, confirmed 2026-12-08)
 
@@ -91,7 +93,11 @@ typedef struct {
 } bk_user_settings_hooks_t;
 
 typedef struct bk_user_settings_group {
-    ...                                    // as in phase 1
+    const bk_user_settings_entry_t *settings; // as in phase 1
+    uint32_t                       *values;   // as in phase 1
+    uint8_t                         count;    // as in phase 1
+    uint8_t                         first;    // global index of settings[0], set by bk_user_settings
+    bool (*on_set)(uint8_t index, uint32_t *value); // as in phase 1
     const bk_user_settings_hooks_t *hooks; // optional, NULL = no hooks
     struct bk_user_settings_group  *next;
 } bk_user_settings_group_t;
@@ -99,6 +105,12 @@ typedef struct bk_user_settings_group {
 
 Every hook is optional: a `NULL` field is skipped. A group can also have hooks and
 `count = 0` (hooks only, no settings).
+
+```c
+// Validates, stores in values[index] and saves. Returns false when value is out of range or
+// off step (values[] unchanged). Writes EEPROM when the value changed: don't call it every tick.
+bool bk_user_settings_save(bk_user_settings_group_t *group, uint8_t index, uint32_t value);
+```
 
 ## Firmware behaviour
 
@@ -122,6 +134,25 @@ Every hook is optional: a `NULL` field is skipped. A group can also have hooks a
   only chains to `_kb`/`_user` variants nobody defines.
 - Hooks that fire before registration (`layer_state_set` during init) see an empty list and
   pass straight through.
+
+## Save
+
+For a module that changes a setting itself (a key that flips a toggle, for example). Writing
+`values[i]` directly still works but is lost on unplug.
+
+- Takes the value, not "save what is already in values[]": checking before storing means a
+  bad value never reaches `values[]`.
+- Checks: `index < group->count` (memory), then range and step, written once and shared with
+  `set_value`. A private `store()` (values[] + EEPROM write) is shared too: `set_value` does
+  check, then `on_set`, then `store()`; `bk_user_settings_save` does check, then `store()`.
+- Doesn't call `on_set`: the module is the caller, so it already knows.
+- The record index is `group->first + index`, set in `register`. `first` sits in existing
+  padding, so the group stays 24 B.
+- Past the 32nd setting, or on the slave half: stores in `values[]`, writes nothing, returns
+  true (same as phase 1 loading).
+- `eeprom_update_block` skips the write when the bytes are unchanged. Each real change costs
+  4 B (about 16 B of wear-leveling log), so a module mustn't call it in a loop or every tick.
+- The webapp isn't told. It shows the new value on its next read (already in the handoff).
 
 ## Order
 
@@ -147,12 +178,15 @@ per-key colours would paint over the orange.
 ## Files
 
 1. `modules/bastardkb/bk_user_settings/bk_user_settings.h`: `bk_user_settings_hooks_t`, a
-   `hooks` field in the group, a short note on which hooks stay native and why. Rename
+   `hooks` field and a `first` field in the group, a short note on which hooks stay native and why. Rename
    the phase 1 API.
 2. `modules/bastardkb/bk_user_settings/bk_user_settings.c`: the 15 forwarders, plus the
-   rename.
+   rename, `first` set in `register`, `bk_user_settings_save` with the
+   check and `store()` shared with `set_value`.
 3. `modules/bastardkb/bk_user_example/bk_user_example.c`: rename the toggle, set its
-   default to 0, add the orange hook and the hooks struct. Follow the API rename.
+   default to 0, add the orange hook and the hooks struct. Follow the API rename. Write the group with
+   designated initializers (`.settings = …, .on_set = …`): `first` now sits between `count`
+   and `on_set`, so the positional one would no longer line up.
 4. `modules/bastardkb/argos/argos.c`: the dispatch call becomes
    `bk_user_settings_dispatch_command` (rename only, one line).
 5. `keyboards/bastardkb/charybdis/3x5/keymaps/bwpo/keymap.json`: move `bk_user_settings`
@@ -162,18 +196,44 @@ per-key colours would paint over the orange.
 7. `plans/usersettings/phase1.md`: one line at the top saying the API was renamed in
    phase 2 (the body keeps the old names as a record).
 
+## File headers
+
+Every `.c` and `.h` file in `bk_user_settings` and `bk_user_example` starts with:
+
+1. The long GPL-2.0-or-later header (`Copyright 2026 Quentin LEBASTARD …` and the full
+   licence paragraphs), as in `bk_coach.h`. Not the short `SPDX-License-Identifier` form.
+2. Right below it, the disclaimer:
+   ```c
+   // WARNING: 100% vibecoded. This file was written entirely by an AI
+   // assistant. Review it before relying on it.
+   ```
+
+The phase 1 files already have both. Check them again after the edits, and put both on
+any new `.c`/`.h` file.
+
+Not covered:
+- `argos.c` keeps its own header and gets no disclaimer. Only one call is renamed there,
+  and the rest of the file wasn't vibecoded.
+- `rules.mk` keeps the short SPDX comment, like the other modules.
+- `qmk_module.json` and `keymap.json` can't hold comments. The `license` field covers
+  the module files.
+
 ## Sizes (ARM)
 
 | What | Where | Size |
 |---|---|---|
 | Hooks struct | flash, per module with hooks | 4 B per field, 60 B with every feature on |
-| `hooks` pointer | RAM, per group | 4 B (group 20 → 24 B) |
+| `hooks` pointer, `first` | RAM, per group | 4 B (group 20 → 24 B, `first` fits in padding) |
 | Forwarders | flash | roughly 0.5 KB |
 
-No change to EEPROM or the wire format.
+No change to the EEPROM layout or the wire format. `bk_user_settings_save` writes the same
+4-byte value as a webapp set.
 
 ## Verification
 
+- Every `.c`/`.h` in both user modules starts with the long header and the disclaimer.
+- No module calls `bk_user_settings_save` in phase 2, so it is only compiled, not run on
+  the keyboard. The shared check and `store()` are run through `set_value`.
 - `qmk compile -kb bastardkb/charybdis/3x5/splinktegrated_rev1 -km bwpo`. Check in the
   `.map` that `rgb_matrix_indicators_advanced_bk_user_settings` replaced the weak one.
 - Hardware:

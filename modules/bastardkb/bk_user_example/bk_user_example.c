@@ -26,13 +26,18 @@
 
 static const char *const enum_options[] = {"Option A", "Option B", "Option C"};
 
-static const argos_user_setting_t settings[] = {
-    {.name = "Example number", .type = ARGOS_USER_NUMBER, .min = 0, .max = 1000, .def = 500, .step = 1},
-    {.name = "Example signed", .type = ARGOS_USER_NUMBER, .is_signed = true, .min = -50, .max = 50, .def = 0, .step = 5},
-    {.name = "Example toggle", .type = ARGOS_USER_TOGGLE, .max = 1, .def = 1},
-    {.name = "Example slider", .type = ARGOS_USER_SLIDER, .max = 100, .def = 50, .step = 10},
-    {.name = "Example enum", .type = ARGOS_USER_ENUM, .options = enum_options, .max = ARRAY_SIZE(enum_options) - 1},
+enum { NUMBER, SIGNED, ORANGE, SLIDER, ENUM };
+
+static const bk_user_settings_entry_t settings[] = {
+    [NUMBER] = {.name = "Example number", .type = BK_USER_SETTINGS_NUMBER, .min = 0, .max = 1000, .def = 500, .step = 1},
+    [SIGNED] = {.name = "Example signed", .type = BK_USER_SETTINGS_NUMBER, .is_signed = true, .min = -50, .max = 50, .def = 0, .step = 5},
+    [ORANGE] = {.name = "Example orange LEDs", .type = BK_USER_SETTINGS_TOGGLE, .max = 1, .def = 0},
+    [SLIDER] = {.name = "Example slider", .type = BK_USER_SETTINGS_SLIDER, .max = 100, .def = 50, .step = 10},
+    [ENUM]   = {.name = "Example enum", .type = BK_USER_SETTINGS_ENUM, .options = enum_options, .max = ARRAY_SIZE(enum_options) - 1},
 };
+
+// Only catches this group alone: all modules together also share the limit.
+_Static_assert(ARRAY_SIZE(settings) <= BK_USER_SETTINGS_MAX, "bk_user_example: too many user settings");
 
 static uint32_t values[ARRAY_SIZE(settings)];
 
@@ -47,8 +52,38 @@ static bool on_set(uint8_t index, uint32_t *value) {
     return true;
 }
 
-static argos_user_group_t group = {settings, values, ARRAY_SIZE(settings), on_set};
+#ifdef RGB_MATRIX_ENABLE
+// Every LED orange, at the current brightness: full-value orange on every LED would
+// ignore the brightness cap.
+static bool orange_leds(uint8_t led_min, uint8_t led_max) {
+    if (values[ORANGE]) {
+        hsv_t hsv = {HSV_ORANGE};
+        hsv.v     = rgb_matrix_get_val();
+        rgb_t rgb = hsv_to_rgb(hsv);
+        for (uint8_t i = led_min; i < led_max; i++) {
+            rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
+        }
+    }
+    return true;
+}
+#endif
+
+// QMK hooks, called by bk_user_settings. Leave out the ones you don't use.
+static const bk_user_settings_hooks_t hooks = {
+#ifdef RGB_MATRIX_ENABLE
+    .rgb_matrix_indicators_advanced = orange_leds,
+#endif
+};
+
+static bk_user_settings_group_t group = {
+    .name     = "Example module",
+    .settings = settings,
+    .values   = values,
+    .count    = ARRAY_SIZE(settings),
+    .on_set   = on_set,
+    .hooks    = &hooks,
+};
 
 void keyboard_post_init_bk_user_example(void) {
-    argos_user_register(&group);
+    bk_user_settings_register(&group);
 }

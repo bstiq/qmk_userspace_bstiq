@@ -1,5 +1,7 @@
 # User settings, phase 1: firmware
 
+> Phase 2 renamed this API to the `bk_user_settings_` prefix (see phase2.md, Rename). The names below are kept as written at the time.
+
 Goal: users add their own settings to their own modules, and the Argos webapp lists,
 reads and edits them with no webapp change per setting. Every value is a 32-bit word.
 

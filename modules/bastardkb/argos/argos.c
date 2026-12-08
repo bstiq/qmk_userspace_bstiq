@@ -436,7 +436,7 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
 
 #ifdef COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
         case argos_id_user: {
-            send_data = argos_user_dispatch_command(command_data);
+            send_data = bk_user_settings_dispatch_command(command_data);
             break;
         }
 #endif // COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
