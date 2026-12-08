@@ -51,6 +51,10 @@
 #include "bk_radimenu.h"
 #endif
 
+#ifdef COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
+#include "bk_user_settings.h"
+#endif
+
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 
 // Magic position for keycode execution
@@ -429,6 +433,13 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
             break;
         }
 #endif // COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+
+#ifdef COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
+        case argos_id_user: {
+            send_data = argos_user_dispatch_command(command_data);
+            break;
+        }
+#endif // COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
 
         default:
             return false;

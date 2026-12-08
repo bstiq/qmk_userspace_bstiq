@@ -49,6 +49,7 @@ enum argos_command_id {
     argos_id_coach                                     = 0x1C, // sub-command, see bk_coach.h
     // 0x1D skipped: it was planned for PiP and the webapp may still route it
     argos_id_radial                                    = 0x1E, // sub-command, see bk_radimenu.h
+    argos_id_user                                      = 0x1F, // sub-command, see bk_user_settings.h
 };
 
 enum argos_command_term_id {

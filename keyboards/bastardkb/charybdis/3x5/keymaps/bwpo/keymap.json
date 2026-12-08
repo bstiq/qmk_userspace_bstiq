@@ -3,6 +3,8 @@
         "bastardkb/bk_coach",
         "bastardkb/bk_radimenu",
         "bastardkb/bk_pointing_device",
+        "bastardkb/bk_user_settings",
+        "bastardkb/bk_user_example",
         "bastardkb/argos"
     ]
 }
