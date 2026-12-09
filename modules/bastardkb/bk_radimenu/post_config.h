@@ -28,6 +28,19 @@
 // Distances are in mouse report units, so they scale with DPI and sniping.
 // They are the starting global geometry, used by every menu that isn't
 // customized, and each menu's own starting geometry. The webapp can change both.
+// On a trackpad, finger motion (100 per mm) is divided by RADIAL_DIGITIZER_DIVISOR
+// and not scaled by DPI: one unit is 0.06 mm with the default of 6.
+#ifdef POINTING_DEVICE_DRIVER_digitizer
+#    ifndef RADIAL_DIGITIZER_DIVISOR
+#        define RADIAL_DIGITIZER_DIVISOR 6
+#    endif
+#    ifndef RADIAL_DEAD_ZONE
+#        define RADIAL_DEAD_ZONE 200
+#    endif
+#    ifndef RADIAL_RING_DISTANCE
+#        define RADIAL_RING_DISTANCE 270
+#    endif
+#endif
 
 // Below this distance from the centre no slot is selected; releasing there cancels.
 #ifndef RADIAL_DEAD_ZONE

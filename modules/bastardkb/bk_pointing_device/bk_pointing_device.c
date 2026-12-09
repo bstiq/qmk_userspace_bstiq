@@ -43,6 +43,10 @@
 #    include "digitizer.h"
 #endif
 
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+#    include "bk_radimenu.h"
+#endif
+
 #define BK_POINTING_DEVICE_BUFFER_SIZE_DIGITIZER 600
 
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
@@ -426,6 +430,12 @@ layer_state_t layer_state_set_bk_pointing_device(layer_state_t state) {
 #ifdef POINTING_DEVICE_DRIVER_digitizer
 
 bool digitizer_task_kb(digitizer_t *const digitizer_state) {
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+    // An open radial menu takes the trackpad before any pointer mode, as it does the ball.
+    if (bk_radimenu_digitizer_task(digitizer_state)) {
+        return true;
+    }
+#endif
     static const uint8_t INVALID_ID = 0xff;
     uint8_t contact_count = 0;
     static uint8_t first_contact_id = INVALID_ID;

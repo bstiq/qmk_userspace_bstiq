@@ -47,6 +47,13 @@ bool bk_radimenu_dispatch_command(uint8_t *data);
 // Called by Argos on USB reset: the host has to send set_live(1) again.
 void bk_radimenu_stop_live(void);
 
+#ifdef POINTING_DEVICE_DRIVER_digitizer
+#    include "digitizer.h"
+// Called first in digitizer_task_kb. Returns true when it hid the contacts
+// from the host (a menu is open, or a finger is still down after one closed).
+bool bk_radimenu_digitizer_task(digitizer_t *state);
+#endif
+
 // Called by Argos first in its RGB indicators. Returns true when it painted
 // (a menu is open or a fire is flashing), so Argos skips its own.
 bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max);

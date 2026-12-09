@@ -18,7 +18,8 @@
 // WARNING: 100% vibecoded. This file was written entirely by an AI
 // assistant. Review it before relying on it.
 
-// Radial menu: hold RADIALn, roll the ball toward a slot, release to tap it.
+// Radial menu: hold RADIALn, roll the ball or slide a finger toward a slot,
+// release to tap it.
 // 8 menus of 1–2 rings, stored in the Argos EEPROM slot. The webapp can read
 // and change them and follow the open menu live.
 
@@ -263,15 +264,13 @@ bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
     return false;
 }
 
-report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
-    if (open_menu == NONE) {
-        return report;
-    }
-    if (report.x || report.y) {
+// Adds ball or finger motion to the open menu's position and follows the pick.
+static void move(int16_t dx, int16_t dy) {
+    if (dx || dy) {
         moved = true;
     }
-    x += report.x;
-    y += report.y;
+    x += dx;
+    y += dy;
     // Clamp just past the outer ring, so moving back responds right away.
     const radial_menu_t *menu  = &radial.menus[open_menu];
     const geometry_t    *g     = geometry_of(menu);
@@ -293,11 +292,65 @@ report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
         pending = true;
         uprintf("radimenu: ring %u slot %u (x %d, y %d)\n", p.ring, p.slot, x, y);
     }
+}
+
+report_mouse_t pointing_device_task_bk_radimenu(report_mouse_t report) {
+    if (open_menu == NONE) {
+        return report;
+    }
+    move(report.x, report.y);
     // Swallow motion; buttons pass through.
     report.x = 0;
     report.y = 0;
     return report;
 }
+
+#ifdef POINTING_DEVICE_DRIVER_digitizer
+// Trackpads send absolute contacts that the host turns into motion, so the
+// mouse hook above sees none. Feed one finger's motion to the menu instead, and
+// hide every contact from the host while the menu is open and until the fingers
+// lift after it closes: no cursor motion, no jump, no stray tap.
+bool bk_radimenu_digitizer_task(digitizer_t *state) {
+    static bool     hiding;
+    static uint8_t  finger = NONE; // the contact moving the menu
+    static uint16_t finger_x, finger_y;
+    static int16_t  rest_x, rest_y; // finger motion left over by the divisor
+    uint8_t         touch = NONE;   // first contact down
+    for (uint8_t i = 0; i < DIGITIZER_CONTACT_COUNT && touch == NONE; i++) {
+        if (state->contacts[i].tip) touch = i;
+    }
+    hiding = open_menu != NONE || (hiding && touch != NONE);
+    if (!hiding) {
+        return false;
+    }
+    if (open_menu == NONE) {
+        finger = NONE;
+    } else if (finger != NONE && state->contacts[finger].tip) {
+        // Keep the remainder, so slow motion still adds up.
+        rest_x += state->contacts[finger].x - finger_x;
+        rest_y += state->contacts[finger].y - finger_y;
+        move(rest_x / RADIAL_DIGITIZER_DIVISOR, rest_y / RADIAL_DIGITIZER_DIVISOR);
+        rest_x %= RADIAL_DIGITIZER_DIVISOR;
+        rest_y %= RADIAL_DIGITIZER_DIVISOR;
+    } else if ((finger = touch) != NONE) {
+        // Each new touch starts back at the centre.
+        x      = 0;
+        y      = 0;
+        rest_x = 0;
+        rest_y = 0;
+        moved  = true;
+        move(0, 0);
+    }
+    if (finger != NONE) {
+        finger_x = state->contacts[finger].x;
+        finger_y = state->contacts[finger].y;
+    }
+    for (uint8_t i = 0; i < DIGITIZER_CONTACT_COUNT; i++) {
+        state->contacts[i].tip = false;
+    }
+    return true;
+}
+#endif
 
 // Pushes [menu, ring, slot, x, y]: menu 0xFF = closed, ring/slot 0xFF = none.
 // On close, ring/slot are the ones that fired. A skipped push stays owed, so
