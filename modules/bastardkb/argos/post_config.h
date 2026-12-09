@@ -35,13 +35,19 @@
 // EEPROM, so growing the block at offset 0 leaves the absolute address of
 // everything after it unchanged.
 
+// Layer names: 16 bytes per layer, zero-padded, no terminator. Changing the
+// layer count moves every name, since this slot sits at offset 0.
+#define ARGOS_SIZE_LAYER_NAME 16
+#define ARGOS_SIZE_LAYER_NAMES (DYNAMIC_KEYMAP_LAYER_COUNT * ARGOS_SIZE_LAYER_NAME)
+#define ARGOS_OFFSET_LAYER_NAMES 0
+
 // User settings: 32 records of {u16 name hash, u32 value}.
 #ifdef COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
 #    define ARGOS_SIZE_USER_SETTINGS 192
 #else
 #    define ARGOS_SIZE_USER_SETTINGS 0
 #endif
-#define ARGOS_OFFSET_USER_SETTINGS 0
+#define ARGOS_OFFSET_USER_SETTINGS (ARGOS_OFFSET_LAYER_NAMES + ARGOS_SIZE_LAYER_NAMES)
 
 // Radial menus: settings and the 8 menus (1256 B, room to grow).
 #ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
@@ -116,7 +122,7 @@
 // _Static_assert(sizeof(argos_rgb_t) == ARGOS_SIZE_RGB_MATRIX_KEY_DATA, "Invalid size for argos_rgb_t");
 #define ARGOS_SIZE_RGB_MATRIX_ENTRIES (ARGOS_RGB_MATRIX_ENTRIES * ARGOS_SIZE_RGB_MATRIX_KEY_DATA)
 
-#define ARGOS_EEPROM_SIZE_CALC (ARGOS_SIZE_USER_SETTINGS + ARGOS_SIZE_RADIAL +ARGOS_SIZE_COACH + ARGOS_SIZE_SPLIT_FLASH_CONFIG +ARGOS_SIZE_CONFIG + ARGOS_SIZE_LED_MATRIX_CONFIG + ARGOS_SIZE_COMBOS + ARGOS_SIZE_TAP_DANCES + ARGOS_SIZE_RGB_MATRIX_ENTRIES + ARGOS_SIZE_POINTER_CONFIG)
+#define ARGOS_EEPROM_SIZE_CALC (ARGOS_SIZE_LAYER_NAMES + ARGOS_SIZE_USER_SETTINGS +ARGOS_SIZE_RADIAL +ARGOS_SIZE_COACH + ARGOS_SIZE_SPLIT_FLASH_CONFIG +ARGOS_SIZE_CONFIG + ARGOS_SIZE_LED_MATRIX_CONFIG + ARGOS_SIZE_COMBOS + ARGOS_SIZE_TAP_DANCES + ARGOS_SIZE_RGB_MATRIX_ENTRIES + ARGOS_SIZE_POINTER_CONFIG)
 
 // Reduce max address for dynamic keymap to ensure we don't overlap with Argos' EEPROM storage
 // much easier than trying to set the start address.

@@ -441,6 +441,24 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
         }
 #endif // COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
 
+        // [sub, layer, 16-byte name]. Get and set both reply with the stored
+        // name, so the webapp sees what was saved. Out-of-range layers read as "".
+        case argos_id_layer_name: {
+            uint8_t  layer  = command_data[1];
+            uint8_t *name   = &command_data[2];
+            uint16_t offset = ARGOS_OFFSET_LAYER_NAMES + layer * ARGOS_SIZE_LAYER_NAME;
+            if (layer < DYNAMIC_KEYMAP_LAYER_COUNT) {
+                if (command_data[0] == argos_id_layer_name_set) {
+                    argos_write_eeprom(offset, name, ARGOS_SIZE_LAYER_NAME);
+                }
+                argos_read_eeprom(offset, name, ARGOS_SIZE_LAYER_NAME);
+            } else {
+                memset(name, 0, ARGOS_SIZE_LAYER_NAME);
+            }
+            send_data = true;
+            break;
+        }
+
         default:
             return false;
     }

@@ -50,6 +50,12 @@ enum argos_command_id {
     // 0x1D skipped: it was planned for PiP and the webapp may still route it
     argos_id_radial                                    = 0x1E, // sub-command, see bk_radimenu.h
     argos_id_user                                      = 0x1F, // sub-command, see bk_user_settings.h
+    argos_id_layer_name                                = 0x20, // sub-command, see argos.c
+};
+
+enum argos_command_layer_name_id {
+    argos_id_layer_name_get = 0x01,
+    argos_id_layer_name_set = 0x02,
 };
 
 enum argos_command_term_id {
