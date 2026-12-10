@@ -44,6 +44,9 @@ enum argos_radial_command_id {
 // data[0] is the sub-command. Returns true when the reply should be sent.
 bool bk_radimenu_dispatch_command(uint8_t *data);
 
+// Argos keycode discovery: fills batch (relative to the radial range) with RADIAL1..
+void bk_radimenu_keycode_batch(uint8_t batch, uint8_t *data);
+
 // Called by Argos on USB reset: the host has to send set_live(1) again.
 void bk_radimenu_stop_live(void);
 

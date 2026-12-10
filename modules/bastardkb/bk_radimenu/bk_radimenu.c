@@ -27,7 +27,6 @@
 #include <math.h>
 #include "argos.h" // argos module is required for radimenu to work
 #include "bk_radimenu.h"
-#include "introspection.h"
 #include "raw_hid.h"
 #include "split_util.h"
 #include "transactions.h"
@@ -449,6 +448,12 @@ static void write_geometry(uint8_t *p, const geometry_t *g) {
     p[3] = g->ring_distance[0];
     p[4] = g->ring_distance[1] >> 8;
     p[5] = g->ring_distance[1];
+}
+
+// Keycode discovery: names in the order of qmk_module.json.
+void bk_radimenu_keycode_batch(uint8_t batch, uint8_t *data) {
+    static const char *const names[MENU_COUNT] = {"RADIAL1", "RADIAL2", "RADIAL3", "RADIAL4", "RADIAL5", "RADIAL6", "RADIAL7", "RADIAL8"};
+    argos_pack_keycode_names(batch, RADIAL1, names, MENU_COUNT, data);
 }
 
 bool bk_radimenu_dispatch_command(uint8_t *data) {

@@ -51,6 +51,14 @@ enum argos_command_id {
     argos_id_radial                                    = 0x1E, // sub-command, see bk_radimenu.h
     argos_id_user                                      = 0x1F, // sub-command, see bk_user_settings.h
     argos_id_layer_name                                = 0x20, // sub-command, see argos.c
+    argos_id_keycodes                                  = 0x21, // keycode discovery, see argos.c
+};
+
+// Keycode discovery: the batch numbers each module fills. 0x00-0x0F is Argos core.
+enum argos_keycode_batch_range {
+    argos_keycode_batch_pointing = 0x10,
+    argos_keycode_batch_radial   = 0x30,
+    argos_keycode_batch_end      = 0x40,
 };
 
 enum argos_command_layer_name_id {
@@ -131,3 +139,6 @@ void                       argos_keycode_tap(uint16_t keycode);
 bool                       argos_tap_dance_read_eeprom(uint8_t index, argos_td_entry_t *entry);
 bool                       argos_tap_dance_write_eeprom(uint8_t index, const argos_td_entry_t *entry);
 bool argos_dispatch_command_terms(uint8_t* command_id, uint8_t* command_data);
+// Fills data = [count, first keycode u16, names] with batch number `batch` of
+// names[] (names[i] is keycode first + i).
+void argos_pack_keycode_names(uint8_t batch, uint16_t first, const char *const names[], uint8_t count, uint8_t *data);

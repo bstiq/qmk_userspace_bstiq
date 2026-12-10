@@ -3,6 +3,6 @@
 
 #pragma once
 
-/* Fixed keycodes in the keyboard range, after bk_pointing_device's */
+/* Fixed keycode in the keyboard range (bk_pointing_device and bk_radimenu use module keycodes) */
 #define LED_MATRIX_ANIMATION_NEXT 0x7E21 // next trackball animation; with Shift, the previous one
 #define LM_ANIM LED_MATRIX_ANIMATION_NEXT

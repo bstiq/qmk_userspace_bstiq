@@ -459,6 +459,27 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
             break;
         }
 
+        // forward keycode assignment to the webapp
+        // [batch, last, count, first keycode u16, names NUL-separated]. The webapp
+        // asks batch 0, 1, ... until last. A module fills only its own range.
+        case argos_id_keycodes: {
+            uint8_t batch   = command_data[0];
+            command_data[1] = batch >= argos_keycode_batch_end - 1;
+            command_data[2] = 0;
+#ifdef BK_HAS_POINTING_DEVICE
+            if (batch >= argos_keycode_batch_pointing && batch < argos_keycode_batch_radial) {
+                bkpd_keycode_batch(batch - argos_keycode_batch_pointing, &command_data[2]);
+            }
+#endif
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+            if (batch >= argos_keycode_batch_radial && batch < argos_keycode_batch_end) {
+                bk_radimenu_keycode_batch(batch - argos_keycode_batch_radial, &command_data[2]);
+            }
+#endif
+            send_data = true;
+            break;
+        }
+
         default:
             return false;
     }
@@ -624,6 +645,27 @@ bool argos_dispatch_command_terms(uint8_t* command_id, uint8_t* command_data) {
     }
 
     return true;
+}
+
+// Packs whole names into the 25 bytes left in the reply. Earlier batches are
+// packed (and overwritten) first to find where this one starts, so no state is kept.
+void argos_pack_keycode_names(uint8_t batch, uint16_t first, const char *const names[], uint8_t count, uint8_t *data) {
+    uint8_t *names_end = &data[28]; // data starts at reply byte 4 of 32
+    uint8_t  start     = 0;
+    uint8_t  end       = 0;
+    for (uint8_t b = 0; b <= batch; b++) {
+        start      = end;
+        uint8_t *p = &data[3];
+        while (end < count && p + strlen(names[end]) + 1 <= names_end) {
+            uint8_t len = strlen(names[end]) + 1;
+            memcpy(p, names[end], len);
+            p += len;
+            end++;
+        }
+    }
+    data[0] = end - start;
+    data[1] = (first + start) >> 8;
+    data[2] = first + start;
 }
 
 // Custom flow tap term management

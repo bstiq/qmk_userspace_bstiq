@@ -27,7 +27,6 @@
 #include "transactions.h"
 #include <string.h>
 #include "math.h"
-#include "introspection.h"
 #include "bk_pointing_rgb.h"
 
 #ifdef CONSOLE_ENABLE
@@ -165,6 +164,19 @@ bool bkpd_dispatch_command(uint8_t *command_id, uint8_t *command_data) {
 #endif
     return true; // always ack command
 }
+
+#ifdef COMMUNITY_MODULE_ARGOS_ENABLE
+// Keycode discovery: names of DPI_MOD..INVY, in the order of qmk_module.json.
+void bkpd_keycode_batch(uint8_t batch, uint8_t *data) {
+    static const char *const names[] = {
+        "DPI_MOD",  "DPI_RMOD",     "S_D_MOD",  "S_D_RMOD",     "SNIPING",  "SNP_TOG",      "DRGSCRL",  "DRG_TOG",
+        "CURSOR",   "CUR_TOG",      "PBRIGHT",  "PBRIGHT_TOG",  "PZOOM",    "PZOOM_TOG",    "PVOLUME",  "PVOLUME_TOG",
+        "PTABS",    "PTABS_TOG",    "PHIST",    "PHIST_TOG",    "PCUSTOM1", "PCUSTOM1_TOG", "PCUSTOM2", "PCUSTOM2_TOG",
+        "PCUSTOM3", "PCUSTOM3_TOG", "PCUSTOM4", "PCUSTOM4_TOG", "PCUSTOM5", "PCUSTOM5_TOG", "INVX",     "INVY",
+    };
+    argos_pack_keycode_names(batch, DPI_MOD, names, ARRAY_SIZE(names), data);
+}
+#endif
 
 void bkpd_build_pointing_device_info_command_data(uint8_t *command_data) {
     command_data[0] = pointing_device_type_unknown;
@@ -363,7 +375,7 @@ bool process_record_bk_pointing_device(uint16_t keycode, keyrecord_t *record) {
  * held, the key-up is resolved on layer 0 and the mode never turns off.
  */
 bool is_mouse_record_kb(uint16_t keycode, keyrecord_t *record) {
-    if(keycode >= DPI_MOD && keycode <= PMODE_LAST) {
+    if(keycode >= DPI_MOD && keycode <= INVY) {
         return true;
     }
     return is_mouse_record_user(keycode, record);
