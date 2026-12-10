@@ -376,16 +376,10 @@ bool is_mouse_record_kb(uint16_t keycode, keyrecord_t *record) {
 
 /**
  * \brief Initialize the pointing device.
- * Manages memory space for Argos an non-Argos configuration.
  * Copies the defined invert x/y axis configuration into dynamic memory.
  */
 void keyboard_post_init_bk_pointing_device(void) {
     read_bkpd_config_from_eeprom();
-    // TODO: replace with per-module memory management
-#ifdef COMMUNITY_MODULE_ARGOS_ENABLE
-#else
-    eeconfig_init_user();
-#endif
     set_auto_mouse_layer(AUTO_MOUSE_DEFAULT_LAYER);
     if (g_bkpd_config.auto_mouse_layer_enabled) {
         set_auto_mouse_enable(true);

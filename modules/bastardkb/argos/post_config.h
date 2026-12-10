@@ -33,6 +33,8 @@
 
 // Argos data lives in its own QMK module datablock; offsets below are
 // relative to it. Other modules have their own datablocks.
+// Sizes are literals because QMK tests the datablock size in #if, where
+// sizeof doesn't work. argos.c asserts each one against its struct.
 
 // Layer names: 16 bytes per layer, zero-padded, no terminator.
 #define ARGOS_SIZE_LAYER_NAME 16
@@ -40,22 +42,16 @@
 #define ARGOS_OFFSET_LAYER_NAMES 0
 
 #define ARGOS_OFFSET_CONFIG (ARGOS_OFFSET_LAYER_NAMES + ARGOS_SIZE_LAYER_NAMES)
-#define ARGOS_SIZE_CONFIG 11 // manually sync with argos.h
-// _Static_assert(sizeof(argos_config_t) == ARGOS_SIZE_CONFIG, "Invalid size for argos_config_t");
+#define ARGOS_SIZE_CONFIG 11
 
 #define ARGOS_OFFSET_COMBO (ARGOS_OFFSET_CONFIG + ARGOS_SIZE_CONFIG)
 #define ARGOS_COMBO_ENTRIES 24 // this was already defined in argos.h, TODO fix this hardcoding...
 #define ARGOS_SIZE_COMBO 12
-
-// If we modify the structure, we also need to modify its size in post_config.h
-// _Static_assert(sizeof(argos_combo_t) == ARGOS_SIZE_COMBO, "Invalid size for argos_combo_t"); // this seems to big, change to 7 or 8?
-
 #define ARGOS_SIZE_COMBOS (ARGOS_COMBO_ENTRIES * ARGOS_SIZE_COMBO)
 
 #define ARGOS_OFFSET_TAP_DANCE (ARGOS_OFFSET_COMBO + ARGOS_SIZE_COMBOS)
 #define ARGOS_TAP_DANCE_ENTRIES 50 // should be enough for anyone
 #define ARGOS_SIZE_TAP_DANCE 11
-// _Static_assert(sizeof(argos_td_entry_t) == ARGOS_SIZE_TAP_DANCE, "Invalid size for argos_td_entry_t");
 #define ARGOS_SIZE_TAP_DANCES (ARGOS_TAP_DANCE_ENTRIES * ARGOS_SIZE_TAP_DANCE)
 
 #define ARGOS_OFFSET_RGB_MATRIX (ARGOS_OFFSET_TAP_DANCE + ARGOS_SIZE_TAP_DANCES)
@@ -68,7 +64,6 @@
 // TODO remove hardcoded 10 layers max value
 #define ARGOS_RGB_MATRIX_ENTRIES RGBLIGHT_LED_COUNT * 10 // up to 10 layers supported
 #define ARGOS_SIZE_RGB_MATRIX_KEY_DATA 4
-// _Static_assert(sizeof(argos_rgb_t) == ARGOS_SIZE_RGB_MATRIX_KEY_DATA, "Invalid size for argos_rgb_t");
 #define ARGOS_SIZE_RGB_MATRIX_ENTRIES (ARGOS_RGB_MATRIX_ENTRIES * ARGOS_SIZE_RGB_MATRIX_KEY_DATA)
 
 #define EECONFIG_MODULE_ARGOS_DATA_SIZE (ARGOS_OFFSET_RGB_MATRIX + ARGOS_SIZE_RGB_MATRIX_ENTRIES)

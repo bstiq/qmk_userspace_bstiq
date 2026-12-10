@@ -54,6 +54,12 @@
 
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
+// The datablock layout in post_config.h uses literal sizes.
+_Static_assert(sizeof(argos_config_t) == ARGOS_SIZE_CONFIG, "update ARGOS_SIZE_CONFIG");
+_Static_assert(sizeof(argos_combo_t) == ARGOS_SIZE_COMBO, "update ARGOS_SIZE_COMBO");
+_Static_assert(sizeof(argos_td_entry_t) == ARGOS_SIZE_TAP_DANCE, "update ARGOS_SIZE_TAP_DANCE");
+_Static_assert(sizeof(argos_rgb_t) == ARGOS_SIZE_RGB_MATRIX_KEY_DATA, "update ARGOS_SIZE_RGB_MATRIX_KEY_DATA");
+
 // Magic position for keycode execution
 #define ARGOS_MATRIX_MAGIC 240
 

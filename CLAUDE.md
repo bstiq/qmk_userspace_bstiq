@@ -85,6 +85,7 @@ The user prefers the simplest code a human can read top to bottom. Before handin
 - **Don't write code that does nothing.** No `memset` of statics (they start at zero), no init hooks that only set defaults, no sentinel values (`UINT8_MAX`) to special-case one boot tick, no `is_active()` one-liner helpers used once.
 - **Keep checks that protect memory** (array bounds on HID indexes, matrix positions, keycode ranges). Drop checks on values that are always in range.
 - **Short comments that explain why**, not what.
+- **Framework-required lines say so.** When a define or call exists only because QMK needs it (e.g. `EECONFIG_MODULE_<X>_DATA_SIZE` is what generates `eeconfig_read/update_<x>_datablock`), the comment names that need, so it doesn't look optional.
 - **Don't document in two places.** If the code already spells something out (e.g. each HID sub-command's request/reply in the `.c` dispatch `switch`), don't repeat it as a table or list in the header. A short note on the shared format is enough.
 - **Wire-format changes are the user's call.** Simplifying is good, but ask before changing what the webapp receives. Update the docs only if asked.
 
@@ -105,6 +106,7 @@ After implementation, before declaring done:
 3. Compare against the plan line by line:
    - Every requirement addressed?
    - Anything added that wasn't asked for? (remove it or flag it)
+   - Any temporary test edit still in? (e.g. a module added to a `keymap.json` to compile-test). Revert it before handoff
    - Any TODO or placeholder left in? (resolve or explicitly call out)
 4. If the diff is large, state the summary of changes made vs. the plan
 
@@ -114,7 +116,8 @@ End every session with:
 
 1. `mem_session_summary` — required, see global CLAUDE.md format
 2. A short message to the user:
-   - What was done
+   - What was done, including every new define, config or keymap change that wasn't
+     literally asked for, each with one line on why it's needed
    - What's next (reference the plan file + next phase if applicable)
    - Any open questions or risks to flag
 

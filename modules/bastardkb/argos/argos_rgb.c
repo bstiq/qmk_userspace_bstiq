@@ -169,6 +169,10 @@ void argos_rgb_set_led_at_position(uint8_t layer, uint8_t row, uint8_t col, uint
 }
 
 void argos_rgb_handle_set_led_at_position(uint16_t keyIndex, uint8_t r, uint8_t g, uint8_t b, bool passthrough, bool on, bool custom) {
+    // keyIndex comes from the webapp or the other half.
+    if (keyIndex >= ARGOS_RGB_MATRIX_ENTRIES) {
+        return;
+    }
     argos_rgb_entries[keyIndex] = (argos_rgb_t){r, g, b, passthrough, on, custom};
     // TODO this is a lot of writes potentially
     eeconfig_update_argos_datablock(&argos_rgb_entries[keyIndex], ARGOS_OFFSET_RGB_MATRIX + keyIndex * sizeof(argos_rgb_t), sizeof(argos_rgb_t));
@@ -214,8 +218,8 @@ void argos_rgb_indicators_sync_handler(uint8_t initiator2target_buffer_size, con
 // TODO function that reads the whole LED "keymap", just like the regular keymap. It means buffering etc :( my favourite
 
 void argos_rgb_get_led_at_position(argos_rgb_t *entry, uint8_t layer, uint8_t index, uint8_t offset) {
-    uint16_t baseIndex = layer * RGBLIGHT_LED_COUNT;
-    *entry             = argos_rgb_entries[baseIndex + index + offset];
+    uint16_t keyIndex = layer * RGBLIGHT_LED_COUNT + index + offset;
+    *entry            = keyIndex < ARGOS_RGB_MATRIX_ENTRIES ? argos_rgb_entries[keyIndex] : (argos_rgb_t){0};
 }
 
 // Idle timeout. Runs on the master only: brightness and on/off reach the other half via RGB_MATRIX_SPLIT.
