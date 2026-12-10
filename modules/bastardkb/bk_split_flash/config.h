@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
-// argos/config.h declares PUT_BK_SPLIT_FLASH in SPLIT_TRANSACTION_IDS_KB;
-// argos/split_transaction_ids.h permanently assigns it to 25. The keyboard RPC
+// argos/config.h declares PUT_BK_SPLIT_FLASH in SPLIT_TRANSACTION_IDS_KB; its
+// value comes from its position in that list. The keyboard RPC
 // IDs also provide the shared-memory buffers reused by this module.
 
 // The chunk is carried in the RPC m2s shared-memory buffer (a module has no

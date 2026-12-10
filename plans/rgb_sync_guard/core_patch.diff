@@ -1,0 +1,108 @@
+diff --git a/quantum/split_common/transactions.c b/quantum/split_common/transactions.c
+index 59607035a6..e570adeb3c 100644
+--- a/quantum/split_common/transactions.c
++++ b/quantum/split_common/transactions.c
+@@ -335,20 +335,37 @@ static void sync_timer_handlers_slave(matrix_row_t master_matrix[], matrix_row_t
+ 
+ #if !defined(NO_ACTION_LAYER) && defined(SPLIT_LAYER_STATE_ENABLE)
+ 
++static bool send_layer_sync(int8_t trans_id, uint32_t *last_update, layer_state_t state, const split_layer_sync_t *sent) {
++    split_layer_sync_t sync;
++    // Zero the padding: the crc covers it.
++    memset(&sync, 0, sizeof(sync));
++    sync.state    = state;
++    sync.checksum = crc8(&sync, offsetof(split_layer_sync_t, checksum));
++    return send_if_condition(trans_id, last_update, state != sent->state, &sync, sizeof(sync));
++}
++
++// The transport does not checksum payloads: a corrupted transfer would become the
++// live layer and render the wrong per-layer colours. Keep the last good state.
++static void apply_layer_sync(layer_state_t *state, const split_layer_sync_t *received) {
++    if (received->checksum == crc8(received, offsetof(split_layer_sync_t, checksum))) {
++        *state = received->state;
++    }
++}
++
+ static bool layer_state_handlers_master(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]) {
+     static uint32_t last_layer_state_update         = 0;
+     static uint32_t last_default_layer_state_update = 0;
+ 
+-    bool okay = send_if_condition(PUT_LAYER_STATE, &last_layer_state_update, (layer_state != split_shmem->layers.layer_state), &layer_state, sizeof(layer_state));
++    bool okay = send_layer_sync(PUT_LAYER_STATE, &last_layer_state_update, layer_state, &split_shmem->layers.layer_state);
+     if (okay) {
+-        okay &= send_if_condition(PUT_DEFAULT_LAYER_STATE, &last_default_layer_state_update, (default_layer_state != split_shmem->layers.default_layer_state), &default_layer_state, sizeof(default_layer_state));
++        okay &= send_layer_sync(PUT_DEFAULT_LAYER_STATE, &last_default_layer_state_update, default_layer_state, &split_shmem->layers.default_layer_state);
+     }
+     return okay;
+ }
+ 
+ static void layer_state_handlers_slave(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]) {
+-    layer_state         = split_shmem->layers.layer_state;
+-    default_layer_state = split_shmem->layers.default_layer_state;
++    apply_layer_sync(&layer_state, &split_shmem->layers.layer_state);
++    apply_layer_sync(&default_layer_state, &split_shmem->layers.default_layer_state);
+ }
+ 
+ // clang-format off
+@@ -577,18 +594,29 @@ static void led_matrix_handlers_slave(matrix_row_t master_matrix[], matrix_row_t
+ static bool rgb_matrix_handlers_master(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]) {
+     static uint32_t   last_update = 0;
+     rgb_matrix_sync_t rgb_matrix_sync;
++    // Zero padding bytes so the mismatch check (memcmp) and crc are deterministic.
++    memset(&rgb_matrix_sync, 0, sizeof(rgb_matrix_sync));
+     memcpy(&rgb_matrix_sync.rgb_matrix, &rgb_matrix_config, sizeof(rgb_config_t));
+     rgb_matrix_sync.rgb_suspend_state = rgb_matrix_get_suspend_state();
++    rgb_matrix_sync.checksum          = crc8(&rgb_matrix_sync, offsetof(rgb_matrix_sync_t, checksum));
+     return send_if_data_mismatch(PUT_RGB_MATRIX, &last_update, &rgb_matrix_sync, &split_shmem->rgb_matrix_sync, sizeof(rgb_matrix_sync));
+ }
+ 
+ static void rgb_matrix_handlers_slave(matrix_row_t master_matrix[], matrix_row_t slave_matrix[]) {
++    rgb_matrix_sync_t rgb_matrix_sync;
+     split_shared_memory_lock();
+-    memcpy(&rgb_matrix_config, &split_shmem->rgb_matrix_sync.rgb_matrix, sizeof(rgb_config_t));
+-    bool rgb_suspend_state = split_shmem->rgb_matrix_sync.rgb_suspend_state;
++    memcpy(&rgb_matrix_sync, &split_shmem->rgb_matrix_sync, sizeof(rgb_matrix_sync));
+     split_shared_memory_unlock();
+ 
+-    rgb_matrix_set_suspend_state(rgb_suspend_state);
++    // The transport does not checksum payloads: a corrupted or partially received
++    // transfer would otherwise be applied as-is and render a wrong frame.
++    // Keep the last good state until a valid one arrives.
++    if (rgb_matrix_sync.checksum != crc8(&rgb_matrix_sync, offsetof(rgb_matrix_sync_t, checksum))) {
++        return;
++    }
++
++    memcpy(&rgb_matrix_config, &rgb_matrix_sync.rgb_matrix, sizeof(rgb_config_t));
++    rgb_matrix_set_suspend_state(rgb_matrix_sync.rgb_suspend_state);
+ }
+ 
+ #    define TRANSACTIONS_RGB_MATRIX_MASTER() TRANSACTION_HANDLER_MASTER(rgb_matrix)
+diff --git a/quantum/split_common/transport.h b/quantum/split_common/transport.h
+index ba52a834da..18fdb7b31b 100644
+--- a/quantum/split_common/transport.h
++++ b/quantum/split_common/transport.h
+@@ -72,9 +72,14 @@ typedef struct _split_slave_encoder_sync_t {
+ #endif // ENCODER_ENABLE
+ 
+ #if !defined(NO_ACTION_LAYER) && defined(SPLIT_LAYER_STATE_ENABLE)
++typedef struct _split_layer_sync_t {
++    layer_state_t state;
++    uint8_t       checksum; // crc8 of the bytes above, must stay last
++} split_layer_sync_t;
++
+ typedef struct _split_layers_sync_t {
+-    layer_state_t layer_state;
+-    layer_state_t default_layer_state;
++    split_layer_sync_t layer_state;
++    split_layer_sync_t default_layer_state;
+ } split_layers_sync_t;
+ #endif // !defined(NO_ACTION_LAYER) && defined(SPLIT_LAYER_STATE_ENABLE)
+ 
+@@ -93,6 +98,7 @@ typedef struct _led_matrix_sync_t {
+ typedef struct _rgb_matrix_sync_t {
+     rgb_config_t rgb_matrix;
+     bool         rgb_suspend_state;
++    uint8_t      checksum; // crc8 of the fields above, must stay last
+ } rgb_matrix_sync_t;
+ #endif // defined(RGB_MATRIX_ENABLE) && defined(RGB_MATRIX_SPLIT)
+ 
