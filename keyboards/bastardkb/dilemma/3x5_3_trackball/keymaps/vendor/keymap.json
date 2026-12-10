@@ -5,7 +5,6 @@
         "bastardkb/bk_pointing_device",
         "bastardkb/bk_sync_guard",
         "bastardkb/argos",
-        "bastardkb/bk_led_matrix",
-        "bastardkb/bk_split_flash"
+        "bastardkb/bk_led_matrix"
     ]
 }
