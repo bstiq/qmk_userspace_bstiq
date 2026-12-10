@@ -31,6 +31,9 @@ typedef struct PACKED {
     uint32_t value;
 } record_t;
 
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
+_Static_assert(BK_USER_SETTINGS_MAX * sizeof(record_t) <= EECONFIG_MODULE_BK_USER_SETTINGS_DATA_SIZE, "user settings overflow their datablock");
+
 static bk_user_settings_group_t *groups;
 static uint8_t                   count; // settings registered, may pass BK_USER_SETTINGS_MAX
 
@@ -54,7 +57,7 @@ static uint32_t clamp(const bk_user_settings_entry_t *s, uint32_t v) {
 }
 
 static uint16_t record_offset(uint8_t i) {
-    return ARGOS_OFFSET_USER_SETTINGS + i * sizeof(record_t);
+    return i * sizeof(record_t);
 }
 
 // In range and on step.
@@ -68,7 +71,7 @@ static void store(bk_user_settings_group_t *g, uint8_t local, uint32_t v) {
     uint8_t i        = g->first + local;
     g->values[local] = v;
     if (i < BK_USER_SETTINGS_MAX && is_keyboard_master()) {
-        argos_write_eeprom(record_offset(i) + offsetof(record_t, value), &v, sizeof(v));
+        eeconfig_update_bk_user_settings_datablock(&v, record_offset(i) + offsetof(record_t, value), sizeof(v));
     }
 }
 
@@ -93,12 +96,12 @@ void bk_user_settings_register(bk_user_settings_group_t *group) {
         }
         uint16_t hash = name_hash(s->name);
         record_t r;
-        argos_read_eeprom(record_offset(count), &r, sizeof(r));
+        eeconfig_read_bk_user_settings_datablock(&r, record_offset(count), sizeof(r));
         if (r.hash == hash) {
             group->values[l] = clamp(s, r.value);
         } else {
             r = (record_t){hash, s->def};
-            argos_write_eeprom(record_offset(count), &r, sizeof(r));
+            eeconfig_update_bk_user_settings_datablock(&r, record_offset(count), sizeof(r));
         }
     }
 }

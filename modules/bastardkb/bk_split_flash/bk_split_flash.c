@@ -20,9 +20,8 @@
 #include "wear_leveling/wear_leveling_rp2040_flash_config.h"
 
 #include "bk_split_flash.h"
-#include "argos.h"
 
-ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 1);
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
 // Transaction id value from the generated serial_transaction_id enum.
 #define BK_SPLIT_FLASH_TRANSACTION PUT_BK_SPLIT_FLASH
@@ -64,8 +63,7 @@ extern const uint8_t __flash_binary_end[];
 
 STATIC_ASSERT(sizeof(bk_split_flash_m2s_t) == BK_SPLIT_FLASH_M2S_SIZE, "m2s chunk must be full-size");
 STATIC_ASSERT(sizeof(bk_split_flash_s2m_t) == BK_SPLIT_FLASH_S2M_SIZE, "s2m ack size mismatch");
-// The fingerprint lives in the argos EEPROM block; its slot must hold a CRC-32.
-STATIC_ASSERT(ARGOS_SIZE_SPLIT_FLASH_CONFIG == sizeof(uint32_t), "argos split flash slot must hold the CRC-32 fingerprint");
+STATIC_ASSERT(sizeof(uint32_t) <= EECONFIG_MODULE_BK_SPLIT_FLASH_DATA_SIZE, "the datablock must hold the CRC-32 fingerprint");
 // Keep the staging slot clear of the wear-leveling EEPROM region (base 0x1FE000
 // on this board; see the knowledge base's flash-size facts).
 STATIC_ASSERT(BK_SPLIT_FLASH_STAGING_OFFSET + BK_SPLIT_FLASH_STAGING_MAX <= WEAR_LEVELING_RP2040_FLASH_BASE, "staging overlaps the wear-leveling EEPROM");
@@ -624,7 +622,7 @@ static uint32_t          bk_sent_crc;    // running CRC-32 of the bytes sent so 
 
 // Step-5 trigger: the master clones its image to the secondary once, when it
 // detects a new firmware was flashed to it. The fingerprint (whole-image CRC-32)
-// is persisted in the argos EEPROM block; a mismatch means "new
+// is persisted in the module datablock; a mismatch means "new
 // firmware". Outside the trigger
 // no stream runs and no re-flash happens.
 static bool     bk_triggered; // new firmware detected at boot
@@ -718,7 +716,7 @@ static bool bk_trigger_detect(void) {
         return false;
     }
     uint32_t stored = 0;
-    argos_read_eeprom(ARGOS_OFFSET_SPLIT_FLASH_CONFIG, &stored, sizeof(stored));
+    eeconfig_read_bk_split_flash_datablock(&stored, 0, sizeof(stored));
     return stored != bk_image_crc;
 }
 
@@ -726,7 +724,7 @@ static bool bk_trigger_detect(void) {
 // re-trigger. Deliberately not called on failure, so a failed clone re-triggers
 // on the next boot.
 static void bk_trigger_persist(void) {
-    argos_write_eeprom(ARGOS_OFFSET_SPLIT_FLASH_CONFIG, &bk_image_crc, sizeof(bk_image_crc));
+    eeconfig_update_bk_split_flash_datablock(&bk_image_crc, 0, sizeof(bk_image_crc));
 }
 
 static void bk_trigger_marker(bool triggered) {

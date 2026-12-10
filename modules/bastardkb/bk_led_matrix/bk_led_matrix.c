@@ -39,7 +39,7 @@
 #    include "bk_pointing_modes.h"
 #endif
 
-ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 0); // 1.1.0 for pointing_device_task
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
 static uint32_t bklm_last_input_ms;
 

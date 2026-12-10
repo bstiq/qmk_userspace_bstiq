@@ -32,7 +32,7 @@
 #    include "bk_pointing_modes.h"
 #endif
 
-ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 0); // 1.1.0 for pointing_device_task
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
 // Usage of one layer or pointer mode.
 typedef struct {
@@ -41,7 +41,7 @@ typedef struct {
     uint32_t triggers; // times it became active
 } coach_usage_t;
 
-// Recorded and saved to the Argos EEPROM slot on the USB half.
+// Recorded and saved to the module datablock on the USB half.
 static struct {
     uint32_t      key_presses[MATRIX_ROWS][MATRIX_COLS]; // physical presses, both halves
     coach_usage_t layers[DYNAMIC_KEYMAP_LAYER_COUNT];
@@ -56,7 +56,7 @@ static struct {
     } breaks;
 } coach;
 
-_Static_assert(sizeof(coach) <= ARGOS_SIZE_COACH, "coach stats overflow their Argos EEPROM slot");
+_Static_assert(sizeof(coach) <= EECONFIG_MODULE_BK_COACH_DATA_SIZE, "coach stats overflow their datablock");
 
 static bool     coach_has_input;  // false until the first input, and again after suspend
 static uint32_t coach_last_input; // time of the last key press or pointer motion
@@ -104,7 +104,7 @@ static void bk_coach_note_input(void) {
 static void bk_coach_save(void) {
     uint32_t start = timer_read32();
     (void)start; // only uprintf reads it, and it compiles out without CONSOLE_ENABLE
-    argos_write_eeprom(ARGOS_OFFSET_COACH, &coach, sizeof(coach));
+    eeconfig_update_bk_coach_datablock(&coach, 0, sizeof(coach));
     coach_last_save = timer_read32();
     uprintf("coach: saved in %lu ms\n", TIMER_DIFF_32(coach_last_save, start));
 }
@@ -112,7 +112,7 @@ static void bk_coach_save(void) {
 void keyboard_post_init_bk_coach(void) {
     // An erased EEPROM reads as zeros, the right starting state.
     if (is_keyboard_master()) {
-        argos_read_eeprom(ARGOS_OFFSET_COACH, &coach, sizeof(coach));
+        eeconfig_read_bk_coach_datablock(&coach, 0, sizeof(coach));
     }
 }
 

@@ -47,3 +47,6 @@
 #ifndef COACH_SAVE_PAUSE_MS
 #    define COACH_SAVE_PAUSE_MS 2000
 #endif
+
+// Stats (about 512 B, depends on the matrix), with room to grow.
+#define EECONFIG_MODULE_BK_COACH_DATA_SIZE 1024

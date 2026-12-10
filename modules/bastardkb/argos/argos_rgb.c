@@ -33,11 +33,11 @@ void argos_rgb_init(void) {
         }
     }
 
-    argos_write_eeprom(ARGOS_OFFSET_RGB_MATRIX, argos_rgb_entries, sizeof(argos_rgb_entries));
+    eeconfig_update_argos_datablock(argos_rgb_entries, ARGOS_OFFSET_RGB_MATRIX, sizeof(argos_rgb_entries));
 }
 
 void argos_rgb_load_from_eeprom(void) {
-    argos_read_eeprom(ARGOS_OFFSET_RGB_MATRIX, argos_rgb_entries, sizeof(argos_rgb_entries));
+    eeconfig_read_argos_datablock(argos_rgb_entries, ARGOS_OFFSET_RGB_MATRIX, sizeof(argos_rgb_entries));
 }
 
 /*
@@ -95,7 +95,7 @@ bool rgb_matrix_indicators_advanced_argos(uint8_t led_min, uint8_t led_max) {
 #    endif
 
     // caps locks
-    if (host_keyboard_led_state().caps_lock == true) {
+    if (host_keyboard_led_state().caps_lock && !argos_config.caps_lock_indicator_off) {
         argos_rgb_caps_lock_indicator_enable(led_min, led_max);
         return true;
     }
@@ -171,7 +171,7 @@ void argos_rgb_set_led_at_position(uint8_t layer, uint8_t row, uint8_t col, uint
 void argos_rgb_handle_set_led_at_position(uint16_t keyIndex, uint8_t r, uint8_t g, uint8_t b, bool passthrough, bool on, bool custom) {
     argos_rgb_entries[keyIndex] = (argos_rgb_t){r, g, b, passthrough, on, custom};
     // TODO this is a lot of writes potentially
-    argos_write_eeprom(ARGOS_OFFSET_RGB_MATRIX + keyIndex * sizeof(argos_rgb_t), &argos_rgb_entries[keyIndex], sizeof(argos_rgb_t));
+    eeconfig_update_argos_datablock(&argos_rgb_entries[keyIndex], ARGOS_OFFSET_RGB_MATRIX + keyIndex * sizeof(argos_rgb_t), sizeof(argos_rgb_t));
 }
 
 // secondary side
@@ -188,6 +188,23 @@ void rgb_sync_handler(uint8_t initiator2target_buffer_size, const void *initiato
         bool      custom      = data[6];
         argos_rgb_handle_set_led_at_position(keyIndex, r, g, b, passthrough, on, custom);
     }
+}
+
+static void store_caps_lock_indicator(bool on) {
+    argos_config.caps_lock_indicator_off = !on;
+    eeconfig_update_argos_datablock(&argos_config, ARGOS_OFFSET_CONFIG, sizeof(argos_config));
+}
+
+// Master side. Each half draws its own caps lock LEDs, so the other half needs the toggle too.
+void argos_rgb_set_caps_lock_indicator(bool on) {
+    store_caps_lock_indicator(on);
+    uint8_t data = on;
+    transaction_rpc_send(RPC_ID_RGB_INDICATORS_SYNC, sizeof(data), &data);
+}
+
+// secondary side
+void rgb_indicators_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
+    store_caps_lock_indicator(*(const uint8_t *)initiator2target_buffer);
 }
 
 // TODO function that reads the whole LED "keymap", just like the regular keymap. It means buffering etc :( my favourite

@@ -14,7 +14,7 @@
 #ifndef LED_MATRIX_MODULE_PIN
 #    error "led_matrix module requires LED_MATRIX_MODULE_PIN"
 #endif
-/* Argos registers the sync RPC and stores the chosen animation. */
+/* Argos registers the sync RPC. */
 #ifndef COMMUNITY_MODULE_ARGOS_ENABLE
 #    error "led_matrix module requires the bastardkb/argos module"
 #endif

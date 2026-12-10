@@ -14,6 +14,6 @@
 // common to the BastardKB keymaps, and both transaction and shared-memory
 // layouts must stay stable when optional modules are added on only one half.
 
-// The master's firmware fingerprint (whole-image CRC-32, 4 bytes) is stored in
-// the argos EEPROM block at ARGOS_OFFSET_SPLIT_FLASH_CONFIG; see
-// argos/post_config.h.
+// The master's firmware fingerprint (whole-image CRC-32) is stored in the
+// module datablock.
+#define EECONFIG_MODULE_BK_SPLIT_FLASH_DATA_SIZE 4

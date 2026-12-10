@@ -48,7 +48,9 @@
 
 #define BK_POINTING_DEVICE_BUFFER_SIZE_DIGITIZER 600
 
-ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
+
+_Static_assert(sizeof(bkpd_config_t) <= EECONFIG_MODULE_BK_POINTING_DEVICE_DATA_SIZE, "pointer config overflows its datablock");
 
 bkpd_config_t g_bkpd_config                  = {0};
 int8_t changing_dpi_settings_for_mode = -1;
@@ -62,12 +64,7 @@ int8_t changing_dpi_settings_for_mode = -1;
  * explicitly set them to `false` in this function.
  */
 static void read_bkpd_config_from_eeprom(void) {
-// TODO: replace with per-module memory management
-#if defined(BK_HAS_POINTING_DEVICE) && defined(COMMUNITY_MODULE_ARGOS_ENABLE)
-    argos_read_eeprom(ARGOS_OFFSET_POINTER_CONFIG, &g_bkpd_config, sizeof(bkpd_config_t));
-#else
-    g_bkpd_config.raw = eeconfig_read_kb() & 0xff;
-#endif
+    eeconfig_read_bk_pointing_device_datablock(&g_bkpd_config, 0, sizeof(g_bkpd_config));
 }
 
 /**
@@ -79,12 +76,7 @@ static void read_bkpd_config_from_eeprom(void) {
  * these across reboots of the board.
  */
 void write_bkpd_config_to_eeprom(void) {
-// TODO: replace with per-module memory management
-#if defined(BK_HAS_POINTING_DEVICE) && defined(COMMUNITY_MODULE_ARGOS_ENABLE)
-    argos_write_eeprom(ARGOS_OFFSET_POINTER_CONFIG, &g_bkpd_config, sizeof(bkpd_config_t));
-#else
-    eeconfig_update_kb(g_bkpd_config.raw);
-#endif
+    eeconfig_update_bk_pointing_device_datablock(&g_bkpd_config, 0, sizeof(g_bkpd_config));
 }
 
 /* -----------------------------------------------------------------------------

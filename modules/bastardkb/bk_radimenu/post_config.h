@@ -25,6 +25,9 @@
 #    error "bk_radimenu module requires the bastardkb/argos module"
 #endif
 
+// Settings and the 8 menus (1256 B), with room to grow.
+#define EECONFIG_MODULE_BK_RADIMENU_DATA_SIZE 1536
+
 // Distances are in mouse report units, so they scale with DPI and sniping.
 // They are the starting global geometry, used by every menu that isn't
 // customized, and each menu's own starting geometry. The webapp can change both.

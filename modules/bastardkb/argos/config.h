@@ -45,7 +45,7 @@
 
 // IDs are numbered by their position in this list: only ever append, so both
 // halves agree even when they run different module sets.
-#define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH, RPC_ID_RADIAL_SYNC, RPC_ID_SYNC_GUARD
+#define SPLIT_TRANSACTION_IDS_KB RPC_ID_RGB_SYNC, RPC_ID_LED_MATRIX_SYNC, PUT_BK_SPLIT_FLASH, RPC_ID_RADIAL_SYNC, RPC_ID_SYNC_GUARD, RPC_ID_RGB_INDICATORS_SYNC
 
 // Keep both the transaction layout and shared-memory layout identical when
 // optional modules such as bk_led_matrix are added on only one half.

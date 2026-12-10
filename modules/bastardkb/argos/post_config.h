@@ -31,66 +31,15 @@
 #endif
 #define DYNAMIC_KEYMAP_LAYER_COUNT 8
 
-// Optional modules go first: the argos block is anchored to the end of the
-// EEPROM, so growing the block at offset 0 leaves the absolute address of
-// everything after it unchanged.
+// Argos data lives in its own QMK module datablock; offsets below are
+// relative to it. Other modules have their own datablocks.
 
-// Layer names: 16 bytes per layer, zero-padded, no terminator. Changing the
-// layer count moves every name, since this slot sits at offset 0.
+// Layer names: 16 bytes per layer, zero-padded, no terminator.
 #define ARGOS_SIZE_LAYER_NAME 16
 #define ARGOS_SIZE_LAYER_NAMES (DYNAMIC_KEYMAP_LAYER_COUNT * ARGOS_SIZE_LAYER_NAME)
 #define ARGOS_OFFSET_LAYER_NAMES 0
 
-// User settings: 32 records of {u16 name hash, u32 value}.
-#ifdef COMMUNITY_MODULE_BK_USER_SETTINGS_ENABLE
-#    define ARGOS_SIZE_USER_SETTINGS 192
-#else
-#    define ARGOS_SIZE_USER_SETTINGS 0
-#endif
-#define ARGOS_OFFSET_USER_SETTINGS (ARGOS_OFFSET_LAYER_NAMES + ARGOS_SIZE_LAYER_NAMES)
-
-// Radial menus: settings and the 8 menus (1256 B, room to grow).
-#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
-#    define ARGOS_SIZE_RADIAL 1536
-#else
-#    define ARGOS_SIZE_RADIAL 0
-#endif
-#define ARGOS_OFFSET_RADIAL (ARGOS_OFFSET_USER_SETTINGS + ARGOS_SIZE_USER_SETTINGS)
-
-// Coach: usage stats (about 512 B, depends on the matrix).
-#ifdef COMMUNITY_MODULE_BK_COACH_ENABLE
-#    define ARGOS_SIZE_COACH 1024
-#else
-#    define ARGOS_SIZE_COACH 0
-#endif
-#define ARGOS_OFFSET_COACH (ARGOS_OFFSET_RADIAL + ARGOS_SIZE_RADIAL)
-
-// Split flash: master firmware fingerprint (whole-image CRC-32).
-#ifdef COMMUNITY_MODULE_BK_SPLIT_FLASH_ENABLE
-#    define ARGOS_SIZE_SPLIT_FLASH_CONFIG 4
-#else
-#    define ARGOS_SIZE_SPLIT_FLASH_CONFIG 0
-#endif
-#define ARGOS_OFFSET_SPLIT_FLASH_CONFIG (ARGOS_OFFSET_COACH + ARGOS_SIZE_COACH)
-
-#ifdef COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
-#    define ARGOS_SIZE_LED_MATRIX_CONFIG 8
-#else
-#    define ARGOS_SIZE_LED_MATRIX_CONFIG 0
-#endif
-#define ARGOS_OFFSET_LED_MATRIX_CONFIG (ARGOS_OFFSET_SPLIT_FLASH_CONFIG + ARGOS_SIZE_SPLIT_FLASH_CONFIG)
-
-// Do we have a pointing device? Then we want to save some memory for it.
-#ifdef BK_HAS_POINTING_DEVICE
-#    define ARGOS_SIZE_POINTER_CONFIG 142
-#    define ARGOS_OFFSET_POINTER_CONFIG (ARGOS_OFFSET_LED_MATRIX_CONFIG + ARGOS_SIZE_LED_MATRIX_CONFIG)
-#    define ARGOS_OFFSET_CONFIG (ARGOS_OFFSET_POINTER_CONFIG + ARGOS_SIZE_POINTER_CONFIG)
-// _Static_assert(sizeof(bkpd_config_t) == ARGOS_SIZE_POINTER_CONFIG, "Pointer config size does not match expected size");
-#else
-#    define ARGOS_SIZE_POINTER_CONFIG 0
-#    define ARGOS_OFFSET_CONFIG (ARGOS_OFFSET_LED_MATRIX_CONFIG + ARGOS_SIZE_LED_MATRIX_CONFIG)
-#endif
-
+#define ARGOS_OFFSET_CONFIG (ARGOS_OFFSET_LAYER_NAMES + ARGOS_SIZE_LAYER_NAMES)
 #define ARGOS_SIZE_CONFIG 11 // manually sync with argos.h
 // _Static_assert(sizeof(argos_config_t) == ARGOS_SIZE_CONFIG, "Invalid size for argos_config_t");
 
@@ -122,11 +71,7 @@
 // _Static_assert(sizeof(argos_rgb_t) == ARGOS_SIZE_RGB_MATRIX_KEY_DATA, "Invalid size for argos_rgb_t");
 #define ARGOS_SIZE_RGB_MATRIX_ENTRIES (ARGOS_RGB_MATRIX_ENTRIES * ARGOS_SIZE_RGB_MATRIX_KEY_DATA)
 
-#define ARGOS_EEPROM_SIZE_CALC (ARGOS_SIZE_LAYER_NAMES + ARGOS_SIZE_USER_SETTINGS +ARGOS_SIZE_RADIAL +ARGOS_SIZE_COACH + ARGOS_SIZE_SPLIT_FLASH_CONFIG +ARGOS_SIZE_CONFIG + ARGOS_SIZE_LED_MATRIX_CONFIG + ARGOS_SIZE_COMBOS + ARGOS_SIZE_TAP_DANCES + ARGOS_SIZE_RGB_MATRIX_ENTRIES + ARGOS_SIZE_POINTER_CONFIG)
-
-// Reduce max address for dynamic keymap to ensure we don't overlap with Argos' EEPROM storage
-// much easier than trying to set the start address.
-#define DYNAMIC_KEYMAP_EEPROM_MAX_ADDR (TOTAL_EEPROM_BYTE_COUNT - 1 - ARGOS_EEPROM_SIZE_CALC)
+#define EECONFIG_MODULE_ARGOS_DATA_SIZE (ARGOS_OFFSET_RGB_MATRIX + ARGOS_SIZE_RGB_MATRIX_ENTRIES)
 
 // By default, macro space takes all the rest of the available space.
 // This is made with AVR in mind, as that space will be very small.

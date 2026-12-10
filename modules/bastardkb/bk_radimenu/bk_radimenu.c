@@ -20,7 +20,7 @@
 
 // Radial menu: hold RADIALn, roll the ball or slide a finger toward a slot,
 // release to tap it.
-// 8 menus of 1–2 rings, stored in the Argos EEPROM slot. The webapp can read
+// 8 menus of 1–2 rings, stored in the module datablock. The webapp can read
 // and change them and follow the open menu live.
 
 #include QMK_KEYBOARD_H
@@ -32,6 +32,8 @@
 #include "transactions.h"
 #include "usb_descriptor.h"
 #include "usb_main.h"
+
+ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
 #define MENU_COUNT 8
 #define RING_COUNT 2
@@ -74,7 +76,7 @@ typedef struct {
     pick_t   pick;
 } pick_change_t;
 
-// Everything the webapp configures, stored as is in the Argos EEPROM slot.
+// Everything the webapp configures, stored as is in the module datablock.
 typedef struct {
     uint16_t      release_window_ms;
     geometry_t    global_geometry;
@@ -99,7 +101,7 @@ static const radial_t defaults = {
 
 static radial_t radial; // loaded at post-init, on the USB half only
 
-_Static_assert(sizeof(radial) <= ARGOS_SIZE_RADIAL, "radial menus overflow their Argos EEPROM slot");
+_Static_assert(sizeof(radial) <= EECONFIG_MODULE_BK_RADIMENU_DATA_SIZE, "radial menus overflow their datablock");
 
 static uint8_t open_menu = NONE;
 static int16_t x, y;
@@ -149,11 +151,6 @@ static bool menu_valid(const radial_menu_t *m) {
     return valid;
 }
 
-// Writes one part of radial to its place in the EEPROM slot.
-static void write_menu_eeprom(const void *part, uint16_t size) {
-    argos_write_eeprom(ARGOS_OFFSET_RADIAL + ((const uint8_t *)part - (const uint8_t *)&radial), part, size);
-}
-
 // The other half paints what the master sends.
 static void led_sync_handler(uint8_t in_size, const void *in, uint8_t out_size, void *out) {
     if (in_size == sizeof(led)) {
@@ -167,7 +164,7 @@ void keyboard_post_init_bk_radimenu(void) {
     if (!is_keyboard_master()) {
         return;
     }
-    argos_read_eeprom(ARGOS_OFFSET_RADIAL, &radial, sizeof(radial));
+    eeconfig_read_bk_radimenu_datablock(&radial, 0, sizeof(radial));
     // Erased (all zeros) or stale data would break the selection maths.
     bool valid = geometry_valid(&radial.global_geometry);
     for (uint8_t m = 0; m < MENU_COUNT; m++) {
@@ -175,7 +172,7 @@ void keyboard_post_init_bk_radimenu(void) {
     }
     if (!valid) {
         radial = defaults;
-        write_menu_eeprom(&radial, sizeof(radial));
+        eeconfig_update_bk_radimenu_datablock(&radial, 0, sizeof(radial));
         uprintf("radimenu: defaults loaded\n");
     }
 }
@@ -463,14 +460,14 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
             data[2] = RING_COUNT;
             data[3] = SLOT_COUNT;
             return true;
-        // Each set stores and write_menu_eeproms only a fully valid request, then replies like its get.
+        // Each set stores and saves only a fully valid request, then replies like its get.
         case argos_id_radial_set_settings:
         case argos_id_radial_get_settings: { // release_window_ms (any value), global geometry
             geometry_t g = read_geometry(&data[3]);
             if (data[0] == argos_id_radial_set_settings && geometry_valid(&g)) {
                 radial.release_window_ms = data[1] << 8 | data[2];
                 radial.global_geometry   = g;
-                write_menu_eeprom(&radial, offsetof(radial_t, menus));
+                eeconfig_update_bk_radimenu_datablock(&radial, 0, offsetof(radial_t, menus));
             }
             data[1] = radial.release_window_ms >> 8;
             data[2] = radial.release_window_ms;
@@ -494,7 +491,7 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
                 }
                 if (menu_valid(&c)) {
                     *m = c;
-                    write_menu_eeprom(m, sizeof(*m));
+                    eeconfig_update_bk_radimenu_datablock_field(radial, menus[data[1]]);
                 }
             }
             data[2] = m->ring_count;
@@ -514,7 +511,7 @@ bool bk_radimenu_dispatch_command(uint8_t *data) {
             radial_slot_t *s = &radial.menus[data[1]].rings[data[2]].slots[data[3]];
             if (data[0] == argos_id_radial_set_slot) {
                 *s = (radial_slot_t){data[4] << 8 | data[5], data[6] << 8 | data[7], data[8] << 8 | data[9]};
-                write_menu_eeprom(s, sizeof(*s));
+                eeconfig_update_bk_radimenu_datablock_field(radial, menus[data[1]].rings[data[2]].slots[data[3]]);
             }
             data[4] = s->keycode >> 8;
             data[5] = s->keycode;

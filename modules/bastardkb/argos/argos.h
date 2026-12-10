@@ -52,6 +52,7 @@ enum argos_command_id {
     argos_id_user                                      = 0x1F, // sub-command, see bk_user_settings.h
     argos_id_layer_name                                = 0x20, // sub-command, see argos.c
     argos_id_keycodes                                  = 0x21, // keycode discovery, see argos.c
+    argos_id_rgb_indicators                            = 0x22, // sub-command, see argos.c
 };
 
 // Keycode discovery: the batch numbers each module fills. 0x00-0x0F is Argos core.
@@ -64,6 +65,11 @@ enum argos_keycode_batch_range {
 enum argos_command_layer_name_id {
     argos_id_layer_name_get = 0x01,
     argos_id_layer_name_set = 0x02,
+};
+
+enum argos_command_rgb_indicators_id {
+    argos_id_rgb_indicators_caps_lock_get = 0x01,
+    argos_id_rgb_indicators_caps_lock_set = 0x02,
 };
 
 enum argos_command_term_id {
@@ -96,6 +102,7 @@ typedef struct PACKED {
 
 typedef struct PACKED {
     bool     has_copied_qmk_config : 1;
+    bool     caps_lock_indicator_off : 1; // inverted: existing configs read 0 and keep the indicator
     uint8_t  themeId;
     bool     has_displayed_welcome_message : 1;
     uint16_t global_tapping_term; // in ms
@@ -103,6 +110,8 @@ typedef struct PACKED {
     uint16_t flow_tap_term;
     uint16_t quick_tap_term;
 } argos_config_t;
+
+extern argos_config_t argos_config;
 
 typedef struct PACKED {
     uint8_t r;
@@ -128,8 +137,6 @@ typedef struct __attribute__((packed)) {
 
 // -------------------------------
 
-__attribute__((weak)) void argos_read_eeprom(uint16_t offset, void *buf, uint16_t size);
-__attribute__((weak)) void argos_write_eeprom(uint16_t offset, const void *buf, uint16_t size);
 void                       keyboard_post_init_argos(void);
 bool                       argos_handle_command(uint8_t *data, uint8_t length);
 void                       argos_raw_hid_send_captured_key(void);
