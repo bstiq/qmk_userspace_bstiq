@@ -96,8 +96,8 @@ void keyboard_post_init_argos(void) {
 #if defined(RGBLIGHT_ENABLE) || defined(RGB_MATRIX_ENABLE)
     argos_rgb_load_from_eeprom();
     // for rgb sync, needed for propagating changes
-    transaction_register_rpc(RPC_ID_RGB_SYNC, rgb_sync_handler);
-    transaction_register_rpc(RPC_ID_RGB_INDICATORS_SYNC, rgb_indicators_sync_handler);
+    transaction_register_rpc(RPC_ID_RGB_SYNC, argos_rgb_sync_handler);
+    transaction_register_rpc(RPC_ID_RGB_INDICATORS_SYNC, argos_rgb_indicators_sync_handler);
 #endif
 }
 

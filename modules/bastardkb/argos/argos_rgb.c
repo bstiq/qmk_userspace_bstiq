@@ -175,7 +175,7 @@ void argos_rgb_handle_set_led_at_position(uint16_t keyIndex, uint8_t r, uint8_t 
 }
 
 // secondary side
-void rgb_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
+void argos_rgb_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
     if (!is_keyboard_master()) {
         // TODO check data size
         uint16_t *data        = (uint16_t *)initiator2target_buffer;
@@ -190,21 +190,25 @@ void rgb_sync_handler(uint8_t initiator2target_buffer_size, const void *initiato
     }
 }
 
-static void store_caps_lock_indicator(bool on) {
+// -------------------------------------------------------
+// Caps lock indicator
+// -------------------------------------------------------
+
+static void argos_rgb_store_caps_lock_indicator(bool on) {
     argos_config.caps_lock_indicator_off = !on;
     eeconfig_update_argos_datablock(&argos_config, ARGOS_OFFSET_CONFIG, sizeof(argos_config));
 }
 
 // Master side. Each half draws its own caps lock LEDs, so the other half needs the toggle too.
 void argos_rgb_set_caps_lock_indicator(bool on) {
-    store_caps_lock_indicator(on);
+    argos_rgb_store_caps_lock_indicator(on);
     uint8_t data = on;
     transaction_rpc_send(RPC_ID_RGB_INDICATORS_SYNC, sizeof(data), &data);
 }
 
 // secondary side
-void rgb_indicators_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
-    store_caps_lock_indicator(*(const uint8_t *)initiator2target_buffer);
+void argos_rgb_indicators_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
+    argos_rgb_store_caps_lock_indicator(*(const uint8_t *)initiator2target_buffer);
 }
 
 // TODO function that reads the whole LED "keymap", just like the regular keymap. It means buffering etc :( my favourite
