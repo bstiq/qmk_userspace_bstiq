@@ -99,6 +99,17 @@ After implementation, before declaring done:
 4. If you can run `qmk compile`, do it and fix errors before handoff. Compile only the
    keymap being worked on (e.g. `-km bwpo`); run `compile_all_keymaps.sh` only when the user asks
 
+### Phase 4b — Reduction Pass (always, every code change)
+
+After the build passes, spawn the `code-reducer` agent (`.claude/agents/code-reducer.md`).
+Give it the base commit, the changed files, and the `-kb`/`-km` to compile.
+
+1. It measures added code lines with `scripts/loc_delta.sh <base>` (no blanks, no comments)
+2. It cuts toward **at least 30% fewer** of those lines, applies the edits, compiles, and measures again
+3. 30% is a target: a file that misses it needs a stated reason. No golfing to hit the number
+4. Review its diff. Revert any cut that hurts readability or changes behaviour, then recompile
+5. Put its numbers in the handoff: `baseline → after (−P%)`, per file, plus rejected cuts
+
 ### Phase 5 — Final Re-read and Compare
 
 1. Re-read the relevant plan file (e.g. `plans/coach/phase1.md`)
@@ -118,6 +129,7 @@ End every session with:
 2. A short message to the user:
    - What was done, including every new define, config or keymap change that wasn't
      literally asked for, each with one line on why it's needed
+   - The reduction pass numbers from Phase 4b
    - What's next (reference the plan file + next phase if applicable)
    - Any open questions or risks to flag
 
