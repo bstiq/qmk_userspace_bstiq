@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LED matrix visualizer</title>
+<style>
+    :root { color-scheme: dark; --bg: #111114; --panel: #1b1b20; --line: #2c2c33; --text: #d8d8de; --dim: #8a8a96; --accent: #3ecfff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; display: grid; grid-template-columns: 190px auto 260px; gap: 24px; padding: 24px; justify-content: center; }
+    h1 { font-size: 16px; margin: 0 0 12px; }
+    h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 16px 0 6px; }
+    #list button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 5px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
+    #list button:hover { background: var(--panel); }
+    #list button.on { background: var(--panel); color: var(--accent); }
+    main { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    canvas#panel { border-radius: 12px; height: min(calc(100vh - 120px), 640px); }
+    .info { color: var(--dim); font-size: 12px; min-height: 1.4em; text-align: center; font-variant-numeric: tabular-nums; }
+    aside label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+    aside select, aside input[type=range] { width: 130px; }
+    #type { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+    #ball { width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a5a66, #24242a 70%); cursor: grab; touch-action: none; display: grid; place-items: center; color: var(--dim); font-size: 12px; user-select: none; }
+    #ball:active { cursor: grabbing; }
+    .buttons { display: flex; gap: 6px; margin-top: 12px; }
+    .buttons button { flex: 1; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; cursor: pointer; font: inherit; }
+    .keys { color: var(--dim); font-size: 12px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<nav>
+    <h1>LED matrix</h1>
+    <div id="list"></div>
+</nav>
+
+<main>
+    <canvas id="panel"></canvas>
+    <div class="info" id="cell"></div>
+    <div class="info" id="status"></div>
+    <div class="info" id="source"></div>
+</main>
+
+<aside>
+    <h3>Trackball</h3>
+    <div id="ball">drag to roll</div>
+    <label>Counts per px <input id="gain" type="range" min="1" max="30" value="8"></label>
+    <label>Auto-roll
+        <select id="auto"><option value="off">off</option><option value="line">line</option><option value="circle">circle</option><option value="wiggle">wiggle</option></select>
+    </label>
+    <label>Auto speed
+        <select id="autoSpeed"><option value="500">500 /s (slow)</option><option value="2000" selected>2000 /s</option><option value="4000">4000 /s (full)</option></select>
+    </label>
+    <label>Idle drift <input id="idle" type="checkbox" checked></label>
+
+    <h3>Typing</h3>
+    <input id="type" placeholder="type here" autocomplete="off" spellcheck="false">
+    <label>Auto-type
+        <select id="wpm"><option value="0">off</option><option value="40">40 WPM</option><option value="80">80 WPM</option><option value="120">120 WPM</option><option value="200">200 WPM</option></select>
+    </label>
+    <label>Rhythm
+        <select id="style"><option value="smooth">smooth</option><option value="choppy">choppy, lots of Backspace</option></select>
+    </label>
+
+    <h3>Panel</h3>
+    <label>Layer colour <input id="color" type="color" value="#3ecfff"></label>
+    <label>Frame pacing
+        <select id="tick"><option value="50" selected>50 ms (animating)</option><option value="100">100 ms (resting)</option><option value="0">every display frame</option></select>
+    </label>
+    <label>Speed
+        <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </label>
+    <label>LED brightness curve <input id="linear" type="checkbox" checked></label>
+
+    <div class="buttons">
+        <button id="pause">Pause</button><button id="step">Step</button><button id="restart">Restart</button>
+    </div>
+    <div class="keys">Space pause · ↑↓ animation · R restart</div>
+</aside>
+
+<script src="engine.js"></script>
+<!-- Animations, in list order. Add new ones here. -->
+<script src="animations/sparks.js"></script>
+<script src="animations/fireworks.js"></script>
+<script src="animations/ocean.js"></script>
+<script src="animations/matrix.js"></script>
+<script src="animations/marbles.js"></script>
+<script src="animations/water.js"></script>
+<script src="animations/lava.js"></script>
+<script src="animations/comet.js"></script>
+<script src="animations/paint.js"></script>
+<script src="animations/gear.js"></script>
+<script src="animations/navarrow.js"></script>
+<script src="animations/equalizer.js"></script>
+<script src="animations/hand.js"></script>
+<script src="animations/digits.js"></script>
+<script src="animations/math.js"></script>
+<script src="animations/dragscroll.js"></script>
+<script src="animations/scope.js"></script>
+<script src="animations/duck.js"></script>
+<script src="animations/blocks.js"></script>
+<script src="animations/campfire.js"></script>
+<script src="animations/seismograph.js"></script>
+<script src="animations/raindrops.js"></script>
+<script src="animations/pianoroll.js"></script>
+<script src="animations/pulse.js"></script>
+<script src="animations/scatter.js"></script>
+<script src="animations/wave.js"></script>
+<script src="animations/colony.js"></script>
+<script src="animations/sandpile.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
