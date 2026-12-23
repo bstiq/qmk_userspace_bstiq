@@ -73,4 +73,4 @@
 // Here, it will be very big. This could cause issues with wear, since re-writing a macro
 //    actually re-writes the whole macro space.
 // So instead we define a smaller space manually.
-#define DYNAMIC_KEYMAP_MACRO_EEPROM_SIZE 16 * 512
+#define DYNAMIC_KEYMAP_MACRO_EEPROM_SIZE DYNAMIC_KEYMAP_MACRO_COUNT * 512
