@@ -35,3 +35,6 @@
 // #define ENCODER_RESOLUTION 4
 #define RGBLIGHT_LED_COUNT 72
 #define LED_DPI_INDICATOR_INDEX 7
+
+ // Left-half 12x16 WS2812 LED matrix (modules/bastardkb/bk_led_matrix), on the VIK port.
+#define LED_MATRIX_MODULE_PIN GP12

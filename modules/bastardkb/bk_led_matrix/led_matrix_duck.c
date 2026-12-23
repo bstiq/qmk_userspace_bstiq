@@ -6,7 +6,7 @@
 
 #include "led_matrix_display.h"
 #include "led_matrix_duck.h"
-#include "led_matrix_motion.h"
+#include "led_matrix_draw.h"
 
 #define BKLM_DUCK_W 7
 #define BKLM_DUCK_H 5
@@ -36,12 +36,6 @@ static const char bklm_duck_sprite[BKLM_DUCK_H][BKLM_DUCK_W + 1] = {
     ".OOOOOO",
     "..OOOO.",
 };
-
-/* Row 0 is the top of the panel; framebuffer y = 0 is the bottom LED. */
-static RGB *bklm_duck_pixel_at(RGB *pixels, uint8_t x, uint8_t row) {
-    const uint8_t y = (BKLM_ROWS - 1) - row;
-    return &pixels[(uint16_t)y * BKLM_COLS + x];
-}
 
 /* A small duck paddling back and forth on the water, now and then stopping or
  * turning round, with a wake behind it while it swims. It is the resting state,
@@ -86,15 +80,14 @@ void bklm_draw_swimming_duck(RGB *pixels) {
     for (uint8_t row = BKLM_DUCK_SURFACE; row < BKLM_ROWS; row++) {
         for (uint8_t c = 0; c < BKLM_COLS; c++) {
             const bool light = row == BKLM_DUCK_SURFACE && ((c + now / 400) % 4) == 0;
-            *bklm_duck_pixel_at(pixels, c, row) = light ? bklm_duck_shimmer : (row > BKLM_DUCK_SURFACE + 1 ? bklm_duck_deep : bklm_duck_water);
+            bklm_put(pixels, c, row, light ? bklm_duck_shimmer : (row > BKLM_DUCK_SURFACE + 1 ? bklm_duck_deep : bklm_duck_water));
         }
     }
 
     /* The wake: two cells behind the tail on the surface, while swimming. */
     if (swimming) {
         for (uint8_t k = 1; k <= 2; k++) {
-            const int16_t c = dir < 0 ? col0 + BKLM_DUCK_W - 1 + k : col0 - k;
-            if (c >= 0 && c < BKLM_COLS) *bklm_duck_pixel_at(pixels, (uint8_t)c, BKLM_DUCK_SURFACE) = bklm_duck_wake;
+            bklm_put(pixels, dir < 0 ? col0 + BKLM_DUCK_W - 1 + k : col0 - k, BKLM_DUCK_SURFACE, bklm_duck_wake);
         }
     }
 
@@ -116,7 +109,7 @@ void bklm_draw_swimming_duck(RGB *pixels) {
                 default:
                     continue;
             }
-            *bklm_duck_pixel_at(pixels, col0 + col, top + row) = *color;
+            bklm_put(pixels, col0 + col, top + row, *color);
         }
     }
 }

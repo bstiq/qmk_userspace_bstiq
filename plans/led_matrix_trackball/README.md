@@ -27,9 +27,10 @@ Each style is one `led_matrix_motion_<id>.c` with
 
 1. Add `BKLM_MOTION_<ID>` to `bklm_motion_style_t` **at the end, before
    `BKLM_MOTION_STYLE_COUNT`**: the saved choice is the enum value.
-2. Declare the painter in `led_matrix_motion.h`, add its `case` in
-   `bklm_draw_motion`, its name in `bklm_motion_style_name`, and
-   `SRC += led_matrix_motion_<id>.c` in `rules.mk`.
+2. Declare the painter in `led_matrix_motion.h`, add its `{name, painter}`
+   line to `bklm_motion_styles[]` in `led_matrix_motion.c`, and
+   `SRC += led_matrix_motion_<id>.c` in `rules.mk`. Drawing helpers
+   (`bklm_splat`, `bklm_rand`, ...) are in `led_matrix_draw.h`.
 3. Search for every other place `BKLM_MOTION_TETRIS` or `BKLM_MOTION_STYLE_COUNT`
    appears (cycle list, introspection, webapp style list) and extend it.
    Anything the webapp receives is a wire-format change: ask the user first.

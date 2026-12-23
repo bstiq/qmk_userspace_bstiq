@@ -4,7 +4,7 @@
 #pragma once
 
 #include "quantum.h"
-#include "led_matrix_display.h"
+#include "led_matrix_draw.h"
 
 /* Trackball animations. The core (led_matrix_motion.c) turns pointer
  * reports into one bklm_motion_t per frame for the selected style, each in its
@@ -82,43 +82,8 @@ bool bklm_motion_previewing(void);
 /* Paints one frame of the selected style. False once the motion has faded out. */
 bool bklm_draw_motion(RGB *pixels);
 
-/* --- Helpers shared by the styles ---------------------------------------- */
-
-uint32_t bklm_isqrt(uint32_t n);
-uint32_t bklm_rand(void); /* xorshift32, deterministic */
-
-/* Angles: 0..255 for a full turn, 0 = right, 64 = up (panel coordinates).
- * sin and cos return -127..127. */
-int32_t bklm_sin8(uint8_t angle);
-int32_t bklm_cos8(uint8_t angle);
-uint8_t bklm_atan2_8(int32_t y, int32_t x);
-
 /* Motion over dt in Q8 cells (256 = one cell), at counts_per_cell. */
 int32_t bklm_motion_step(int32_t velocity, uint32_t dt, uint32_t counts_per_cell);
-
-static inline RGB *bklm_px(RGB *pixels, uint8_t x, uint8_t y) {
-    return &pixels[(uint16_t)y * BKLM_COLS + x];
-}
-
-static inline uint8_t bklm_sat8(uint32_t v) {
-    return v > 255 ? 255 : (uint8_t)v;
-}
-
-/* Adds c at level/255 to a cell, saturating per channel. */
-static inline void bklm_add(RGB *dst, RGB c, uint8_t level) {
-    dst->r = bklm_sat8(dst->r + c.r * level / 255);
-    dst->g = bklm_sat8(dst->g + c.g * level / 255);
-    dst->b = bklm_sat8(dst->b + c.b * level / 255);
-}
-
-/* Scales the whole panel to level/255, e.g. by m->fade for a style that draws
- * at full brightness. */
-void bklm_dim(RGB *pixels, uint8_t level);
-
-/* Spreads c at a fractional Q8 position over the four nearest cells, so a dot
- * moving by less than a cell still moves visibly. Wraps when wrap is set,
- * otherwise drops what falls off the panel. */
-void bklm_splat(RGB *pixels, int32_t x_q8, int32_t y_q8, RGB c, uint8_t level, bool wrap);
 
 /* Style painters, one per led_matrix_motion_*.c. Each paints one frame onto
  * a cleared panel and returns false once it has nothing left to show. */

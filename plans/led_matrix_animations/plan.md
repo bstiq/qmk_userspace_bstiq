@@ -21,6 +21,24 @@ The per-animation specs already exist and are not repeated here:
 | Key | `LED_MATRIX_TYPING_NEXT` = **0x7E20** (alias `LM_TYPE`), a fixed define next to `LM_ANIM` in `introspection.h`. Shift steps backwards. 0x7E20 was never assigned (0x7E22+ were the old radial codes, so those are avoided). |
 | Block board tilings | Proposed: a few tilings generated offline, stored as a `const` table in flash, one picked at random on start. No backtracking on the MCU. **Confirm with this plan.** |
 
+## Architecture (reworked 2026-12-23, no features changed)
+
+Before this plan, the module was reworked so each animation is one file and
+registers in one line:
+
+- **`led_matrix_draw.c/.h`** holds every shared drawing/maths helper (`splat`,
+  `isqrt`, `rand`, `sin8/cos8/atan2_8`, `px`, `top`/`put` for rows counted from
+  the top, `add`, `scale`, `whitish`, `dim`). Painters of every family include
+  it; typing painters never need `led_matrix_motion.h`.
+- **Style tables:** motion styles are one `{name, paint}` line in
+  `bklm_motion_styles[]` (`led_matrix_motion.c`); layer animations are one line
+  in `bklm_layer_anims[]`. A new style = enum value + prototype + table line + `SRC` line.
+- **Split sync:** `bklm_sync_t` fields before `dx` are compared with `memcmp`
+  and sent at once on change. A new synced setting is one struct field + one
+  initializer line + its handler line.
+- **Parallel builds work:** `qmk compile -kb bastardkb/dilemma/3x5_3_trackball
+  -km vendor -e BUILD_DIR=.build/<agent>` (checked with two concurrent builds).
+
 ## Phase A: shared core (sequential, before any agent)
 
 Everything any two animations would both touch goes in here, **including a
@@ -81,7 +99,10 @@ typedef enum {
 - `LED_MATRIX_TYPING_NEXT`: `bklm_typing_style_set(bklm_typing_cycle_next(...))`,
   returns false. Like `LM_ANIM`.
 - `bklm_sync_t` gains `uint8_t typing_style`, `uint8_t n_presses` and
-  `bklm_press_t presses[4]` (6 bytes). The USB half sends up to 4 queued
+  `bklm_press_t presses[4]` (6 bytes). `typing_style` goes **before `dx`** so
+  the `memcmp` change check covers it. The presses go after `dy` and trigger a
+  send whenever any are queued: two identical batches in a row would compare
+  equal, so `memcmp` can't be what sends them. The USB half sends up to 4 queued
   presses per message and keeps the rest for the next one; a pending press
   counts as "changed", so it goes out at once. Both halves must be reflashed
   (already true for any sync change).
@@ -104,10 +125,10 @@ typedef enum {
 - `bklm_motion_t` gains `int16_t mx, my` (raw counts since the last frame,
   report coords, clamped), filled before `bklm_pending_*` are zeroed.
 - New styles appended before `BKLM_MOTION_STYLE_COUNT`: `MARBLES, WATER, LAVA,
-  COMET, PAINT` (11 built-ins, still within the 12 cycle-mask bits). Names, `case`s,
-  and the default cycle all follow automatically from the enum.
+  COMET, PAINT` (11 built-ins, still within the 12 cycle-mask bits), each with a
+  line in `bklm_motion_styles[]`. The default cycle follows from the enum.
 
-### A6. Shared helpers (in `led_matrix_motion.c/.h`, next to `bklm_splat`)
+### A6. Shared helpers (in `led_matrix_draw.c/.h`)
 
 - `bklm_line(pixels, x0, y0, x1, y1, c, level)` (Q8): `n = max(1, ceil(len*2))`
   steps, n+1 splats at `level/2`. Used by Seismograph, Raindrops, Wave, Comet, Paint.
@@ -120,12 +141,10 @@ typedef enum {
 
 - One stub file per animation (`led_matrix_typing_<id>.c`, `led_matrix_motion_<id>.c`)
   with the painter signature and an empty body (typing) or `return false` (motion),
-  all listed in `rules.mk`, all wired into their `switch` and name table.
+  all listed in `rules.mk`, all wired into their style table (typing gets its own
+  `{name, paint}` table in `led_matrix_typing.c`, same shape as motion's).
 - Compile `-kb bastardkb/dilemma/3x5_3_trackball -km vendor` (the keymap that enables
   `bk_led_matrix`). At this point, typing styles 1-10 show a black panel.
-- Check whether `qmk compile -e BUILD_DIR=<dir>` gives each agent its own build
-  folder. If it does, agents compile in parallel; if not, they don't compile
-  (see Phase B).
 
 Then the code-reducer pass on Phase A, and the user tests it on the keyboard
 (key cycles, style saved, presses reach the panel half) before Phase B.
@@ -146,12 +165,13 @@ Agent prompt (same for each, `<id>`/`<kind>` filled in):
 > replacing the stub. Spec: `plans/led_matrix_<kind>/<id>.md` and its README;
 > reference: `led_matrix_visualizer/animations/<id>.js`; units:
 > `led_matrix_visualizer/README.md`. Model the file on
-> `led_matrix_motion_sparks.c`. Follow CLAUDE.md Code Style. Static state only,
+> `led_matrix_motion_sparks.c`; helpers come from `led_matrix_draw.h`. Follow
+> CLAUDE.md Code Style. Static state only,
 > reset on `fresh` (typing) / never reset (trackball, per its README), pools
 > sized as the brief says, integer/Q8 maths, time in ms via `dt`. Edit no other
-> file; report any shared change you need. Compile with your own BUILD_DIR if
-> Phase A found that works. Report: RAM used, anything that differs from the
-> JS, anything still open.
+> file; report any shared change you need. Compile with
+> `qmk compile -kb bastardkb/dilemma/3x5_3_trackball -km vendor -e BUILD_DIR=.build/<id>`.
+> Report: RAM used, anything that differs from the JS, anything still open.
 
 Suggested order if not all at once: the simple ones first (scatter, pulse, wave,
 pianoroll, comet, paint), then the sims (campfire, raindrops, seismograph,
@@ -174,8 +194,7 @@ colony, sandpile, marbles, water, lava), then blocks (the flash tiling table).
 
 - Biggest states, per the briefs: Paint (576 B canvas), Seismograph trace,
   Piano roll (48 bars), Blocks (48 cells + flash table), Raindrops (wet map).
-  Only one typing and one trackball style run at a time, but static state for
-  all of them is always allocated. If RAM runs short, a shared `union` scratch
-  per kind is the fix. That would be a Phase C change, not something to do up front.
+  Static state for all of them is always allocated; a few KB at most. The
+  module is RP2040-only, so no shared scratch is planned; check the `.map` in Phase C.
 - Lava: 192 cells x 5 blobs of divides per frame. The brief says this is fine at
   50 ms; check the frame time on hardware.

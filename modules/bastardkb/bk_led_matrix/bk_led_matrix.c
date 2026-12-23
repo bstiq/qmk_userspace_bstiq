@@ -137,25 +137,25 @@ static void bklm_sync_handler(uint8_t in_len, const void *in_data, uint8_t out_l
 }
 
 static void bklm_sync_task(void) {
-    static bool     failed        = true; // nothing delivered yet
-    static uint8_t  sent_mode     = 0xFF;
-    static uint8_t  sent_activity = 0;
-    static uint8_t  sent_style    = 0xFF;
-    static uint8_t  sent_off      = 0xFF;
-    static uint8_t  sent_dim      = 0xFF;
-    static uint8_t  sent_seq      = 0;
-    static uint8_t  sent_idle     = 0xFF;
-    static uint16_t sent_mask     = 0xFFFF;
-    static uint32_t last_sent     = 0;
-    const uint32_t  elapsed       = timer_elapsed32(last_sent);
+    static bool        failed = true; // nothing delivered yet, so sent is never compared
+    static bklm_sync_t sent;
+    static uint32_t    last_sent;
+    const uint32_t     elapsed = timer_elapsed32(last_sent);
+    const bklm_sync_t  msg     = {
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
-    const uint8_t mode = bkpd_mode_get_active_id();
-#else
-    const uint8_t mode = 0;
+        .mode = bkpd_mode_get_active_id(),
 #endif
-    const bool changed = mode != sent_mode || bklm_activity != sent_activity || bklm_motion_style != sent_style ||
-                         bklm_off_s != sent_off || bklm_dim_s != sent_dim || bklm_save_seq != sent_seq ||
-                         bklm_idle_cfg != sent_idle || bklm_cycle_mask != sent_mask;
+        .activity   = bklm_activity,
+        .style      = bklm_motion_style,
+        .off_s      = bklm_off_s,
+        .dim_s      = bklm_dim_s,
+        .save_seq   = bklm_save_seq,
+        .idle_cfg   = bklm_idle_cfg,
+        .cycle_mask = bklm_cycle_mask,
+        .dx         = (int16_t)BKLM_CONSTRAIN(bklm_motion_x, INT16_MIN, INT16_MAX),
+        .dy         = (int16_t)BKLM_CONSTRAIN(bklm_motion_y, INT16_MIN, INT16_MAX),
+    };
+    const bool changed = memcmp(&msg, &sent, offsetof(bklm_sync_t, dx)) != 0;
     const bool moving  = bklm_motion_x != 0 || bklm_motion_y != 0;
 
     // Changes go out at once, motion in batches, a refresh every SYNC_MS;
@@ -165,29 +165,10 @@ static void bklm_sync_task(void) {
     if (!due) {
         return;
     }
-    const bklm_sync_t msg = {
-        .mode       = mode,
-        .activity   = bklm_activity,
-        .style      = bklm_motion_style,
-        .dx         = (int16_t)BKLM_CONSTRAIN(bklm_motion_x, INT16_MIN, INT16_MAX),
-        .dy         = (int16_t)BKLM_CONSTRAIN(bklm_motion_y, INT16_MIN, INT16_MAX),
-        .off_s      = bklm_off_s,
-        .dim_s      = bklm_dim_s,
-        .save_seq   = bklm_save_seq,
-        .idle_cfg   = bklm_idle_cfg,
-        .cycle_mask = bklm_cycle_mask,
-    };
     failed    = !transaction_rpc_send(RPC_ID_LED_MATRIX_SYNC, sizeof(msg), &msg);
     last_sent = timer_read32();
     if (!failed) {
-        sent_mode     = msg.mode;
-        sent_activity = msg.activity;
-        sent_style    = msg.style;
-        sent_off      = msg.off_s;
-        sent_dim      = msg.dim_s;
-        sent_seq      = msg.save_seq;
-        sent_idle     = msg.idle_cfg;
-        sent_mask     = msg.cycle_mask;
+        sent = msg;
         bklm_motion_x -= msg.dx;
         bklm_motion_y -= msg.dy;
     }
