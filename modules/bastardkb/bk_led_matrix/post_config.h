@@ -56,7 +56,7 @@
 #    define LED_MATRIX_MODULE_MOTION_USER_COUNT 0
 #endif
 #ifndef LED_MATRIX_MODULE_MOTION_STYLE // starting style, until one is picked and saved
-#    define LED_MATRIX_MODULE_MOTION_STYLE BKLM_MOTION_SPARKS
+#    define LED_MATRIX_MODULE_MOTION_STYLE BKLM_MOTION_COMET
 #endif
 /* 1: the animation keeps running, calmly, while the ball is still, in place of
  * the duck (the layer stack still shows over it while a layer is held).
@@ -85,6 +85,14 @@
 #endif
 #ifndef LED_MATRIX_MODULE_MOTION_MIN_SPEED // counts/s below which the direction is kept
 #    define LED_MATRIX_MODULE_MOTION_MIN_SPEED 40
+#endif
+/* A still ball wakes the animation only after this many counts (|dx| + |dy|)
+ * with no gap over WAKE_MS, so typing jostling the ball doesn't trigger it. */
+#ifndef LED_MATRIX_MODULE_MOTION_WAKE_COUNTS
+#    define LED_MATRIX_MODULE_MOTION_WAKE_COUNTS 40
+#endif
+#ifndef LED_MATRIX_MODULE_MOTION_WAKE_MS
+#    define LED_MATRIX_MODULE_MOTION_WAKE_MS 250
 #endif
 #ifndef LED_MATRIX_MODULE_MOTION_PREVIEW_MS // after LED_MATRIX_ANIMATION_NEXT, play the new style this long
 #    define LED_MATRIX_MODULE_MOTION_PREVIEW_MS 1000

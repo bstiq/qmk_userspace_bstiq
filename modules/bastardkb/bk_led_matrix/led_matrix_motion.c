@@ -170,9 +170,27 @@ static int16_t  bklm_dir_x = 127, bklm_dir_y;   /* panel coords */
 static uint32_t bklm_last_motion_ms, bklm_last_frame_ms;
 static bool     bklm_seen, bklm_was_active;
 
+static bool bklm_moving_window(void) {
+    return bklm_seen && timer_elapsed32(bklm_last_motion_ms) < LED_MATRIX_MODULE_MOTION_HOLD_MS + LED_MATRIX_MODULE_MOTION_FADE_MS;
+}
+
 void bklm_motion_feed(int16_t dx, int16_t dy) {
+    static uint32_t wake_counts, wake_last_ms;
     if (dx == 0 && dy == 0) {
         return;
+    }
+    /* A still ball only wakes the animation once it really rolls; smaller
+     * jostles are dropped. */
+    if (!bklm_moving_window()) {
+        if (timer_elapsed32(wake_last_ms) > LED_MATRIX_MODULE_MOTION_WAKE_MS) {
+            wake_counts = 0;
+        }
+        wake_last_ms = timer_read32();
+        wake_counts += (uint32_t)(abs(dx) + abs(dy));
+        if (wake_counts < LED_MATRIX_MODULE_MOTION_WAKE_COUNTS) {
+            return;
+        }
+        wake_counts = 0;
     }
     bklm_pending_x += dx;
     bklm_pending_y += dy;
@@ -199,10 +217,6 @@ void bklm_motion_style_set(uint8_t style, bool preview) {
     bklm_last_motion_ms = timer_read32();
     bklm_seen           = true;
     bklm_was_active     = false;
-}
-
-static bool bklm_moving_window(void) {
-    return bklm_seen && timer_elapsed32(bklm_last_motion_ms) < LED_MATRIX_MODULE_MOTION_HOLD_MS + LED_MATRIX_MODULE_MOTION_FADE_MS;
 }
 
 static bool bklm_lingering(void) {
