@@ -49,6 +49,7 @@ static const struct {
     [BKLM_MOTION_LAVA]      = {"lava", bklm_motion_lava},
     [BKLM_MOTION_COMET]     = {"comet", bklm_motion_comet},
     [BKLM_MOTION_PAINT]     = {"paint", bklm_motion_paint},
+    [BKLM_MOTION_OFF]       = {"off", NULL}, /* never active, so never painted */
 };
 
 __attribute__((weak)) bool bklm_motion_user(uint8_t index, RGB *pixels, const bklm_motion_t *m) {
@@ -112,7 +113,7 @@ static bool bklm_moving_window(void) {
 
 void bklm_motion_feed(int16_t dx, int16_t dy) {
     static uint32_t wake_counts, wake_last_ms;
-    if (dx == 0 && dy == 0) {
+    if (bklm_motion_style == BKLM_MOTION_OFF || (dx == 0 && dy == 0)) {
         return;
     }
     /* A still ball only wakes the animation once it really rolls; smaller
@@ -143,6 +144,12 @@ void bklm_motion_style_set(uint8_t style, bool preview) {
         eeconfig_update_bk_led_matrix_datablock(&saved, 0, sizeof(saved));
     }
     bklm_motion_style = style;
+    if (style == BKLM_MOTION_OFF) {
+        /* Drop what the previous style was still playing. */
+        bklm_seen       = false;
+        bklm_preview_ms = 0;
+        return;
+    }
     if (!preview) {
         return;
     }
@@ -177,7 +184,7 @@ static uint32_t bklm_idle_end_ms(void) {
 }
 
 static bool bklm_idling(void) {
-    return bklm_idle_enabled() && (bklm_idle_ms() == 0 || bklm_motion_still_ms() < bklm_idle_end_ms());
+    return bklm_motion_style != BKLM_MOTION_OFF && bklm_idle_enabled() && (bklm_idle_ms() == 0 || bklm_motion_still_ms() < bklm_idle_end_ms());
 }
 
 bool bklm_motion_active(void) {

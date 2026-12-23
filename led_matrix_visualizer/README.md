@@ -35,6 +35,7 @@ LM.register({
 | all | `t`, `dt` (s), `fresh`, `color` (layer colour), `mx`, `my` (raw counts since last frame, y down) | |
 | `typing` | `keys` (keypresses since last frame), `presses` (those keys as `{key, kind}`, kind `alpha` / `num` / `sym` / `space` / `enter` / `bs` / `mod`), `wpm` (smoothed over ~1.5 s), `heat` (0..1, 1 at 120 WPM), `since` (s since the last key) | |
 | `motion` | `vx`, `vy`, `speed`, `dirX`, `dirY` (unit, y up), `norm`, `fade`, `still`, `idle`, `linger(s)` | `bklm_motion_t` |
+| `radial` | `radial`: null while closed, else `rings` (`{slots, rotated}` each), `ring`, `slot` (-1 = none), `angle` (clockwise from up), `reach` (1 = first circle, 2 = second), `fired` | |
 
 Motion styles are only drawn while the motion core is active, like `bklm_draw_motion`.
 

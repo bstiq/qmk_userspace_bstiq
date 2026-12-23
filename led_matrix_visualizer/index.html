@@ -50,6 +50,15 @@
     </label>
     <label>Idle drift <input id="idle" type="checkbox" checked></label>
 
+    <h3>Radial menu</h3>
+    <label>Rings
+        <select id="rings"><option value="1">1</option><option value="2" selected>2</option></select>
+    </label>
+    <label>Inner slots <input id="slots0" type="number" min="2" max="12" value="4"></label>
+    <label>Inner rotated half a slot <input id="rotated0" type="checkbox"></label>
+    <label>Outer slots <input id="slots1" type="number" min="2" max="12" value="8"></label>
+    <label>Outer rotated half a slot <input id="rotated1" type="checkbox"></label>
+
     <h3>Typing</h3>
     <input id="type" placeholder="type here" autocomplete="off" spellcheck="false">
     <label>Auto-type
@@ -94,6 +103,7 @@
 <script src="animations/math.js"></script>
 <script src="animations/dragscroll.js"></script>
 <script src="animations/scope.js"></script>
+<script src="animations/radial.js"></script>
 <script src="animations/duck.js"></script>
 <script src="animations/blocks.js"></script>
 <script src="animations/campfire.js"></script>

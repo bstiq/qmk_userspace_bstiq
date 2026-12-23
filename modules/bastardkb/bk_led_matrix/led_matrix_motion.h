@@ -25,6 +25,7 @@ typedef enum {
     BKLM_MOTION_LAVA,      /* lava lamp blobs drifting the way the ball tilts */
     BKLM_MOTION_COMET,     /* a comet steered by the ball, with a tail */
     BKLM_MOTION_PAINT,     /* a brush the ball moves, leaving a fading trail */
+    BKLM_MOTION_OFF,       /* no trackball animation: the panel ignores the ball */
     /* New styles go at the end: the saved choice is this enum's value. */
     BKLM_MOTION_STYLE_COUNT,
     /* The keymap's own styles, LED_MATRIX_MODULE_MOTION_USER_COUNT of them,

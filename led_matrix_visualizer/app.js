@@ -32,6 +32,7 @@
     function select(a) {
         anim = a, draw = a.create(), t = 0, fresh = true, rawX = rawY = 0;
         motion.reset();
+        menu = null;
         previewUntil = a.kind === 'motion' ? 1 : 0; // like bklm_motion_style_set(style, true)
         list.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === a.id));
         $('source').textContent = a.source;
@@ -68,10 +69,14 @@
         motion.feed(dx, dy, t);
         rawX += dx, rawY += dy;
     }
-    pad.onpointerdown = e => pad.setPointerCapture(e.pointerId);
+    pad.onpointerdown = e => {
+        pad.setPointerCapture(e.pointerId);
+        held = true, menuX = menuY = rawX = rawY = 0;
+    };
+    pad.onlostpointercapture = () => (held = false);
     pad.onpointermove = e => {
         if (!pad.hasPointerCapture(e.pointerId)) return;
-        const gain = +$('gain').value;
+        const gain = anim.kind === 'radial' ? 1 : +$('gain').value; // the menu is small: 1 count a px
         feed(e.movementX * gain, e.movementY * gain);
     };
 
@@ -81,6 +86,38 @@
         if (mode === 'line') feed(v * dt, -v / 2 * dt); // right and up
         else if (mode === 'circle') feed(Math.cos(t * Math.PI) * v * dt, Math.sin(t * Math.PI) * v * dt);
         else if (mode === 'wiggle') feed(Math.sign(Math.sin(t * Math.PI * 1.5)) * v * dt, 0);
+    }
+
+    /* --- Radial menu (bk_radimenu): holding the ball is holding RADIALn ------- */
+
+    const DEAD_ZONE = 40, RING_DISTANCE = 40, FLASH = 0.3; // counts, counts, s: bk_radimenu's defaults
+    let held = false, menuX = 0, menuY = 0, menu = null, flashUntil = 0;
+
+    /* Position to {ring, slot} (-1 = none), plus the ball as an angle clockwise
+     * from up and a reach: 1 at the first circle, 2 at the second. */
+    function aim() {
+        const rings = [0, 1].slice(0, +$('rings').value).map(r => ({slots: LM.clamp(+$('slots' + r).value, 2, 12), rotated: $('rotated' + r).checked}));
+        const max = DEAD_ZONE + rings.length * RING_DISTANCE, d = Math.hypot(menuX, menuY);
+        if (d > max) menuX *= max / d, menuY *= max / d;
+        const dist = Math.min(d, max), angle = Math.atan2(menuX, -menuY);
+        const ring = dist < DEAD_ZONE ? -1 : dist < DEAD_ZONE + RING_DISTANCE ? 0 : rings.length - 1;
+        const {slots, rotated} = rings[Math.max(ring, 0)];
+        const slot = ring < 0 ? -1 : Math.floor(LM.wrap(angle / LM.TAU * slots + (rotated ? 0 : 0.5), slots));
+        const reach = dist < DEAD_ZONE ? dist / DEAD_ZONE : Math.min(1 + (dist - DEAD_ZONE) / RING_DISTANCE, rings.length);
+        return {rings, ring, slot, angle, reach, fired: false};
+    }
+
+    function radialStep() {
+        if (held) {
+            menuX += rawX, menuY += rawY;
+            menu = aim();
+        } else if (menu && !menu.fired) { // just released: fire, or cancel in the dead zone
+            menu = menu.slot < 0 ? null : {...menu, fired: true};
+            flashUntil = t + FLASH;
+        } else if (t >= flashUntil) {
+            menu = null;
+        }
+        return menu;
     }
 
     /* --- Simulation ---------------------------------------------------------- */
@@ -95,6 +132,7 @@
         since = n ? 0 : since + dt;
         const ctx = {t, dt, fresh, color: hex($('color').value), mx: rawX, my: rawY,
             keys: n, presses, wpm: kps * 12, heat: Math.min(kps / 10, 1), since}; // heat 1 at 120 WPM
+        if (anim.kind === 'radial') ctx.radial = radialStep();
         rawX = rawY = 0, presses = [];
         fresh = false;
         if (anim.kind === 'motion') {
@@ -142,6 +180,7 @@
         }
         const m = lastCtx;
         $('status').textContent = anim.kind === 'typing' ? `t ${t.toFixed(1)} s · ${(kps * 12).toFixed(0)} WPM · idle ${since.toFixed(1)} s`
+            : anim.kind === 'radial' ? (!menu ? 'closed: hold the ball and drag' : menu.slot < 0 ? 'open: no slot' : `ring ${menu.ring} slot ${menu.slot}${menu.fired ? ' fired' : ''}`)
             : anim.kind !== 'motion' ? `t ${t.toFixed(1)} s`
             : !m ? 'inactive: ball still and idle off (the firmware shows the duck here)'
             : `speed ${m.speed.toFixed(0)} · norm ${m.norm.toFixed(2)} · fade ${m.fade.toFixed(2)} · dir ${m.dirX.toFixed(2)},${m.dirY.toFixed(2)}${m.idle ? ' · idle' : ''}`;
