@@ -138,7 +138,7 @@ static void bklm_sync_handler(uint8_t in_len, const void *in_data, uint8_t out_l
         }
         // Follow the settings at once; save them only when the USB half saved,
         // not because this half just powered on next to different values.
-        bklm_config_adopt(msg->off_s, msg->dim_s, msg->idle_cfg, msg->cycle_mask);
+        bklm_config_adopt(msg->off_s, msg->dim_s, msg->idle_cfg, msg->brightness_cfg);
         if (!first && msg->save_seq != last_save_seq) {
             bklm_config_save();
         }
@@ -168,7 +168,7 @@ static void bklm_sync_task(void) {
         .dim_s        = bklm_dim_s,
         .save_seq     = bklm_save_seq,
         .idle_cfg     = bklm_idle_cfg,
-        .cycle_mask   = bklm_cycle_mask,
+        .brightness_cfg = bklm_brightness_cfg,
         .dx           = (int16_t)BKLM_CONSTRAIN(bklm_motion_x, INT16_MIN, INT16_MAX),
         .dy           = (int16_t)BKLM_CONSTRAIN(bklm_motion_y, INT16_MIN, INT16_MAX),
     };

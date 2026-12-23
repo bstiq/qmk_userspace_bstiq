@@ -33,7 +33,7 @@ typedef struct __attribute__((packed)) {
     uint8_t      off_s, dim_s; /* bklm_off_s, bklm_dim_s */
     uint8_t      save_seq;     /* bklm_save_seq: a change means the USB half saved */
     uint8_t      idle_cfg;     /* bklm_idle_cfg */
-    uint16_t     cycle_mask;   /* bklm_cycle_mask */
+    uint8_t      brightness_cfg; /* bklm_brightness_cfg */
     int16_t      dx, dy;       /* motion since the last delivered message, batched instead */
     uint8_t      n_presses;    /* key presses since the last delivered message, up to 4 */
     bklm_press_t presses[4];

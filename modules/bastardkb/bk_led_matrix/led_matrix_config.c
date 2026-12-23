@@ -25,7 +25,7 @@
 
 uint8_t bklm_off_s, bklm_dim_s;
 uint8_t bklm_idle_cfg;
-uint16_t bklm_cycle_mask;
+uint8_t bklm_brightness_cfg;
 uint8_t bklm_save_seq;
 
 static bool bklm_timeout_valid(uint8_t s) {
@@ -33,12 +33,12 @@ static bool bklm_timeout_valid(uint8_t s) {
 }
 
 void bklm_config_load(void) {
-    uint8_t saved[5] = {0, 0, 0, 0, 0};
+    uint8_t saved[4] = {0, 0, 0, 0};
     eeconfig_read_bk_led_matrix_datablock(saved, 1, sizeof(saved));
-    bklm_off_s      = bklm_timeout_valid(saved[0]) ? saved[0] : 0;
-    bklm_dim_s      = bklm_timeout_valid(saved[1]) ? saved[1] : 0;
-    bklm_idle_cfg   = saved[2];
-    bklm_cycle_mask = saved[3] | saved[4] << 8;
+    bklm_off_s          = bklm_timeout_valid(saved[0]) ? saved[0] : 0;
+    bklm_dim_s          = bklm_timeout_valid(saved[1]) ? saved[1] : 0;
+    bklm_idle_cfg       = saved[2];
+    bklm_brightness_cfg = saved[3];
 }
 
 bool bklm_timeouts_set_off(uint8_t s) {
@@ -57,19 +57,19 @@ bool bklm_timeouts_set_dim(uint8_t s) {
     return true;
 }
 
-void bklm_config_adopt(uint8_t off_s, uint8_t dim_s, uint8_t idle_cfg, uint16_t cycle_mask) {
+void bklm_config_adopt(uint8_t off_s, uint8_t dim_s, uint8_t idle_cfg, uint8_t brightness_cfg) {
     if (off_s == 0 || bklm_timeout_valid(off_s)) {
         bklm_off_s = off_s;
     }
     if (dim_s == 0 || bklm_timeout_valid(dim_s)) {
         bklm_dim_s = dim_s;
     }
-    bklm_idle_cfg   = idle_cfg;
-    bklm_cycle_mask = cycle_mask;
+    bklm_idle_cfg       = idle_cfg;
+    bklm_brightness_cfg = brightness_cfg;
 }
 
 void bklm_config_save(void) {
-    const uint8_t saved[5] = {bklm_off_s, bklm_dim_s, bklm_idle_cfg, bklm_cycle_mask & 0xFF, bklm_cycle_mask >> 8};
+    const uint8_t saved[4] = {bklm_off_s, bklm_dim_s, bklm_idle_cfg, bklm_brightness_cfg};
     eeconfig_update_bk_led_matrix_datablock(saved, 1, sizeof(saved));
     bklm_save_seq++;
 }
@@ -116,6 +116,10 @@ uint8_t bklm_idle_report(void) {
     return bklm_idle_value();
 }
 
+uint8_t bklm_brightness(void) {
+    return bklm_brightness_cfg ? bklm_brightness_cfg : LED_MATRIX_MODULE_BRIGHTNESS;
+}
+
 bool bklm_dispatch_command(uint8_t *command_data) {
     const uint8_t child = command_data[0];
     const uint8_t value = command_data[1];
@@ -125,11 +129,9 @@ bool bklm_dispatch_command(uint8_t *command_data) {
             command_data[2] = bklm_off_report_s();
             command_data[3] = bklm_dim_report_s();
             command_data[4] = bklm_idle_report();
-            command_data[5] = bklm_cycle_report() & 0xFF;
-            command_data[6] = bklm_cycle_report() >> 8;
-            command_data[7] = bklm_cycle_existing() & 0xFF;
-            command_data[8] = bklm_cycle_existing() >> 8;
-            command_data[9] = bklm_typing_style;
+            command_data[5] = LED_MATRIX_MODULE_MOTION_USER_COUNT;
+            command_data[6] = bklm_typing_style;
+            command_data[7] = bklm_brightness();
             return true;
         case bklm_cmd_set_style:
             bklm_motion_style_set(value, true);
@@ -146,8 +148,8 @@ bool bklm_dispatch_command(uint8_t *command_data) {
         case bklm_cmd_set_idle:
             bklm_idle_cfg = value == 255 ? 255 : MIN(value, 253) + 1;
             return true;
-        case bklm_cmd_set_cycle:
-            bklm_cycle_mask = value | command_data[2] << 8;
+        case bklm_cmd_set_brightness:
+            bklm_brightness_cfg = value;
             return true;
         case bklm_cmd_set_typing_style:
             bklm_typing_style_set(value, true);

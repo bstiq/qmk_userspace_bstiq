@@ -44,6 +44,10 @@
 #include "bk_coach.h"
 #endif
 
+#ifdef COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
+#include "led_matrix_config.h"
+#endif
+
 #ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
 #include "bk_radimenu.h"
 #endif
@@ -403,6 +407,13 @@ bool argos_handle_command(uint8_t* data, uint8_t length) {
             break;
         }
 #endif // COMMUNITY_MODULE_BK_COACH_ENABLE
+
+#ifdef COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
+        case argos_id_led_matrix: {
+            send_data = bklm_dispatch_command(command_data);
+            break;
+        }
+#endif // COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
 
 #ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
         case argos_id_radial: {

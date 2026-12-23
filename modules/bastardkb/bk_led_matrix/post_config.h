@@ -31,6 +31,12 @@
 #ifndef LED_MATRIX_MODULE_OFF_MS
 #    define LED_MATRIX_MODULE_OFF_MS 120000 // 2 minutes
 #endif
+/* 1..255, until one is set over HID. By default the level the panel had when it
+ * followed the RGB matrix at its default brightness, rounded up so no pixel
+ * comes out dimmer. */
+#ifndef LED_MATRIX_MODULE_BRIGHTNESS
+#    define LED_MATRIX_MODULE_BRIGHTNESS ((RGB_MATRIX_DEFAULT_VAL * 255 + RGB_MATRIX_MAXIMUM_BRIGHTNESS - 1) / RGB_MATRIX_MAXIMUM_BRIGHTNESS)
+#endif
 /* The panel is on the left half only. Drawing on the other half would
  * just hold its interrupts off for ~6 ms a frame. Define as 0 for a right panel. */
 #ifndef LED_MATRIX_MODULE_ON_LEFT

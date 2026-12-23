@@ -45,7 +45,7 @@ enum argos_command_id {
     argos_id_set_axis_invert                           = 0x18, // legacy
     argos_id_set_dragscroll_dpi                        = 0x19, // legacy
     argos_id_term_config                           = 0x1A, // sub-command
-    // 0x1B reserved for the duck module
+    argos_id_led_matrix                                = 0x1B, // sub-command, see led_matrix_config.h
     argos_id_coach                                     = 0x1C, // sub-command, see bk_coach.h
     // 0x1D skipped: it was planned for PiP and the webapp may still route it
     argos_id_radial                                    = 0x1E, // sub-command, see bk_radimenu.h

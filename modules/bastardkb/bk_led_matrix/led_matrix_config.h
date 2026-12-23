@@ -20,22 +20,23 @@
 #include "quantum.h"
 
 /* Settings changed at runtime over Argos (command 0x1B): the trackball and
- * typing animations, the dim and off timeouts and what happens after the ball
- * stops. Argos' LED matrix storage: byte 0 the animation (led_matrix_motion.c),
- * then off and dim seconds, the idle value + 1, the cycle mask (2), and byte 6
- * the typing animation (led_matrix_typing.c). */
+ * typing animations, the dim and off timeouts, what happens after the ball
+ * stops and the brightness. The module's datablock: byte 0 the animation
+ * (led_matrix_motion.c), then off and dim seconds, the idle value + 1, the
+ * brightness, byte 5 free, and byte 6 the typing animation
+ * (led_matrix_typing.c). */
 
 #define BKLM_TIMEOUT_MAX_S 120
 
 /* The 0x1B children: [0x90][0x1B][child][value]. */
 enum bklm_command_id {
-    bklm_cmd_get              = 0x01, /* reply: style, off s, dim s, idle, rotation (2), existing (2), typing style */
+    bklm_cmd_get              = 0x01, /* reply: style, off s, dim s, idle, keymap style count, typing style, brightness */
     bklm_cmd_set_style        = 0x02,
     bklm_cmd_set_off_timeout  = 0x03,
     bklm_cmd_set_dim_timeout  = 0x04,
     bklm_cmd_save             = 0x05, /* writes everything but the styles, which save themselves */
     bklm_cmd_set_idle         = 0x06,
-    bklm_cmd_set_cycle        = 0x07, /* [low byte, high byte] of the rotation */
+    bklm_cmd_set_brightness   = 0x07,
     bklm_cmd_set_typing_style = 0x08,
 };
 
@@ -48,9 +49,9 @@ extern uint8_t bklm_off_s, bklm_dim_s;
  * 255 as itself, and 0 for LED_MATRIX_MODULE_MOTION_IDLE / _IDLE_MS. */
 extern uint8_t bklm_idle_cfg;
 
-/* The animations LM_ANIM steps through, a bit per style (bklm_cycle_bit), or
- * 0 for the compiled cycle (LED_MATRIX_MODULE_MOTION_CYCLE, or all of them). */
-extern uint16_t bklm_cycle_mask;
+/* The panel's brightness, on its own from the RGB matrix's: 1-255, or 0 for
+ * LED_MATRIX_MODULE_BRIGHTNESS. */
+extern uint8_t bklm_brightness_cfg;
 
 /* Bumped by every save; the sync carries it so the panel half saves too. */
 extern uint8_t bklm_save_seq;
@@ -64,7 +65,7 @@ bool bklm_timeouts_set_dim(uint8_t s);
 
 /* The panel half takes the USB half's values; a timeout of 0 is valid here,
  * anything else out of range is ignored. */
-void bklm_config_adopt(uint8_t off_s, uint8_t dim_s, uint8_t idle_cfg, uint16_t cycle_mask);
+void bklm_config_adopt(uint8_t off_s, uint8_t dim_s, uint8_t idle_cfg, uint8_t brightness_cfg);
 
 void bklm_config_save(void);
 
@@ -84,15 +85,8 @@ uint32_t bklm_idle_ms(void);
 /* The idle value in effect, as GET reports it. */
 uint8_t bklm_idle_report(void);
 
-/* A style's bit in bklm_cycle_mask: built-in styles 0-11, then keymap styles
- * 0-3 as bits 12-15. -1 for a style with no bit, which is always in rotation. */
-int8_t bklm_cycle_bit(uint8_t style);
-
-/* The bits of every style this build has, as GET reports them. */
-uint16_t bklm_cycle_existing(void);
-
-/* The rotation in effect as a mask, as GET reports it: never 0. */
-uint16_t bklm_cycle_report(void);
+/* The brightness in effect. */
+uint8_t bklm_brightness(void);
 
 /* command_data[0] is the child, the reply goes from command_data[1]. Returns
  * true when the report should be sent back: for every known child, even when

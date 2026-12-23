@@ -68,78 +68,14 @@ static const uint8_t bklm_motion_cycle[] = {LED_MATRIX_MODULE_MOTION_CYCLE};
 #    define BKLM_MOTION_CYCLE_AT(i) ((i) < BKLM_MOTION_STYLE_COUNT ? (i) : BKLM_MOTION_USER + (i) - BKLM_MOTION_STYLE_COUNT)
 #endif
 
-#define BKLM_ALL_STYLES (BKLM_MOTION_STYLE_COUNT + LED_MATRIX_MODULE_MOTION_USER_COUNT)
-#define BKLM_ALL_AT(i) ((i) < BKLM_MOTION_STYLE_COUNT ? (i) : BKLM_MOTION_USER + (i) - BKLM_MOTION_STYLE_COUNT)
-
-static bool bklm_in_compiled_cycle(uint8_t style) {
-    for (uint8_t i = 0; i < BKLM_MOTION_CYCLE_LEN; i++) {
-        if (BKLM_MOTION_CYCLE_AT(i) == style) return true;
-    }
-    return false;
-}
-
-int8_t bklm_cycle_bit(uint8_t style) {
-    if (style < BKLM_MOTION_STYLE_COUNT && style < 12) return (int8_t)style;
-    if (style >= BKLM_MOTION_USER && style - BKLM_MOTION_USER < 4) return (int8_t)(12 + style - BKLM_MOTION_USER);
-    return -1;
-}
-
-uint16_t bklm_cycle_existing(void) {
-    uint16_t bits = 0;
-    for (uint8_t i = 0; i < BKLM_ALL_STYLES; i++) {
-        const int8_t bit = bklm_cycle_bit(BKLM_ALL_AT(i));
-        if (bit >= 0) bits |= 1u << bit;
-    }
-    return bits;
-}
-
-uint16_t bklm_cycle_report(void) {
-    const uint16_t existing = bklm_cycle_existing();
-    if (bklm_cycle_mask == 0) {
-        uint16_t bits = 0;
-        for (uint8_t i = 0; i < BKLM_MOTION_CYCLE_LEN; i++) {
-            const int8_t bit = bklm_cycle_bit(BKLM_MOTION_CYCLE_AT(i));
-            if (bit >= 0) bits |= 1u << bit;
-        }
-        return bits ? bits : existing;
-    }
-    return (bklm_cycle_mask & existing) ? bklm_cycle_mask & existing : existing;
-}
-
-/* In rotation: by the setting, or by the compiled cycle while there is none.
- * A setting that leaves nothing in rotation counts as everything. */
-static bool bklm_in_rotation(uint8_t style, bool everything) {
-    if (everything) return true;
-    if (bklm_cycle_mask == 0) return bklm_in_compiled_cycle(style);
-    const int8_t bit = bklm_cycle_bit(style);
-    return bit < 0 || (bklm_cycle_mask >> bit & 1);
-}
-
-/* LM_ANIM's order: the compiled cycle, then every other style, so a style
- * switched on at runtime has a place even if the keymap left it out. The
- * rotation is the styles in it that are in rotation. The current style keeps
- * its place even when it is not in rotation itself. */
 uint8_t bklm_motion_cycle_next(uint8_t style, bool backwards) {
-    uint8_t order[BKLM_MOTION_CYCLE_LEN + BKLM_ALL_STYLES];
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < BKLM_MOTION_CYCLE_LEN; i++) order[n++] = BKLM_MOTION_CYCLE_AT(i);
-    for (uint8_t i = 0; i < BKLM_ALL_STYLES; i++) {
-        if (!bklm_in_compiled_cycle(BKLM_ALL_AT(i))) order[n++] = BKLM_ALL_AT(i);
+    const uint8_t n = BKLM_MOTION_CYCLE_LEN;
+    uint8_t       i = 0;
+    while (i < n && BKLM_MOTION_CYCLE_AT(i) != style) i++;
+    if (i == n) {
+        return BKLM_MOTION_CYCLE_AT(0); /* not in the cycle: start it */
     }
-
-    bool everything = true;
-    for (uint8_t i = 0; i < n; i++) {
-        if (bklm_motion_style_valid(order[i]) && bklm_in_rotation(order[i], false)) everything = false;
-    }
-
-    uint8_t i = 0;
-    while (i < n && order[i] != style) i++;
-    if (i == n) i = backwards ? 0 : n - 1; /* not in the order: start from its edge */
-    for (uint8_t step = 0; step < n; step++) {
-        i = (i + (backwards ? n - 1 : 1)) % n;
-        if (bklm_motion_style_valid(order[i]) && bklm_in_rotation(order[i], everything)) return order[i];
-    }
-    return style;
+    return BKLM_MOTION_CYCLE_AT((i + (backwards ? n - 1 : 1)) % n);
 }
 
 const char *bklm_motion_style_name(uint8_t style) {
