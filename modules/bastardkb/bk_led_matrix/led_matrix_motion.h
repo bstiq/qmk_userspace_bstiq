@@ -85,6 +85,10 @@ bool bklm_motion_moving(void);
  * preview then takes the panel over everything else, even held modifiers. */
 bool bklm_motion_previewing(void);
 
+/* Time since the ball last moved (a style preview counts); UINT32_MAX before
+ * it ever has. */
+uint32_t bklm_motion_still_ms(void);
+
 /* Paints one frame of the selected style. False once the motion has faded out. */
 bool bklm_draw_motion(RGB *pixels);
 

@@ -192,8 +192,8 @@ void bklm_motion_style_set(uint8_t style, bool preview) {
     if (!preview) {
         return;
     }
-    /* The style restarts from scratch, as it would after a pause, while
-     * bklm_draw_motion rolls a virtual ball. */
+    /* The style restarts from scratch, as it would after a pause, and is
+     * drawn as if the ball were held still. */
     bklm_preview_start  = timer_read32();
     bklm_preview_ms     = LED_MATRIX_MODULE_MOTION_PREVIEW_MS;
     bklm_last_motion_ms = timer_read32();
@@ -217,7 +217,7 @@ bool bklm_motion_moving(void) {
     return bklm_moving_window() || bklm_lingering();
 }
 
-static uint32_t bklm_still_ms(void) {
+uint32_t bklm_motion_still_ms(void) {
     return bklm_seen ? timer_elapsed32(bklm_last_motion_ms) : UINT32_MAX;
 }
 
@@ -227,7 +227,7 @@ static uint32_t bklm_idle_end_ms(void) {
 }
 
 static bool bklm_idling(void) {
-    return bklm_idle_enabled() && (bklm_idle_ms() == 0 || bklm_still_ms() < bklm_idle_end_ms());
+    return bklm_idle_enabled() && (bklm_idle_ms() == 0 || bklm_motion_still_ms() < bklm_idle_end_ms());
 }
 
 bool bklm_motion_active(void) {
@@ -249,10 +249,9 @@ bool bklm_draw_motion(RGB *pixels) {
         dt = 200; /* first frame after a pause: don't let anything jump */
     }
 
-    /* While previewing a newly picked style, roll the virtual ball. */
+    /* While previewing a newly picked style, count as moving so it is drawn,
+     * but feed no motion: a virtual roll would tilt everything one way. */
     if (bklm_motion_previewing()) {
-        bklm_pending_x += (int32_t)(2000 * dt / 1000);
-        bklm_pending_y -= (int32_t)(1000 * dt / 1000); /* report y is down: this is up */
         bklm_last_motion_ms = now;
     }
 
@@ -290,7 +289,7 @@ bool bklm_draw_motion(RGB *pixels) {
         bklm_dir_y = (int16_t)(vy * 127 / (int32_t)speed);
     }
 
-    const uint32_t still = bklm_still_ms();
+    const uint32_t still = bklm_motion_still_ms();
     uint32_t       fade  = 255;
     if (!bklm_idle_enabled() && still > LED_MATRIX_MODULE_MOTION_HOLD_MS && bklm_moving_window()) {
         fade = 255 * (LED_MATRIX_MODULE_MOTION_HOLD_MS + LED_MATRIX_MODULE_MOTION_FADE_MS - still) / LED_MATRIX_MODULE_MOTION_FADE_MS;

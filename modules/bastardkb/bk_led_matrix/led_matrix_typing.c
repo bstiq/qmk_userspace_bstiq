@@ -4,8 +4,13 @@
 #include QMK_KEYBOARD_H
 
 #include "led_matrix_typing.h"
+#include "led_matrix_motion.h"
 
 uint8_t bklm_typing_style;
+
+/* The last press, or the last time a style was picked: either one puts the
+ * typing style in front of an idle trackball animation. */
+static uint32_t bklm_last_press_ms;
 
 /* Every style: a new one is one line here, its enum value, its painter's
  * prototype and its SRC line. */
@@ -30,6 +35,7 @@ static bklm_press_t bklm_queue[BKLM_PRESS_QUEUE];
 static uint8_t      bklm_queue_head, bklm_queue_len;
 
 void bklm_typing_press(bklm_press_t press) {
+    bklm_last_press_ms = timer_read32();
     if (bklm_queue_len < BKLM_PRESS_QUEUE) {
         bklm_queue[(bklm_queue_head + bklm_queue_len++) % BKLM_PRESS_QUEUE] = press;
     }
@@ -109,11 +115,16 @@ void bklm_typing_style_set(uint8_t style, bool preview) {
     if (preview) {
         bklm_preview_start = timer_read32();
         bklm_preview_ms    = LED_MATRIX_MODULE_MOTION_PREVIEW_MS;
+        bklm_last_press_ms = bklm_preview_start;
     }
 }
 
 bool bklm_typing_previewing(void) {
     return bklm_time_left(bklm_preview_start, &bklm_preview_ms) > 0;
+}
+
+bool bklm_typing_after_motion(void) {
+    return bklm_typing_style != BKLM_TYPING_DUCK && timer_elapsed32(bklm_last_press_ms) < bklm_motion_still_ms();
 }
 
 void bklm_draw_typing(RGB *pixels) {

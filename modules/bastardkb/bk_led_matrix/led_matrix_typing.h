@@ -58,6 +58,11 @@ void bklm_typing_style_load(void);
 void bklm_typing_style_set(uint8_t style, bool preview);
 bool bklm_typing_previewing(void);
 
+/* True when a key was pressed (or a style picked) after the ball last moved,
+ * so the typing style goes in front of an idle trackball animation. Never for
+ * the duck, which stays behind it as before. */
+bool bklm_typing_after_motion(void);
+
 /* Queues a key press on the USB half (process_record). */
 void bklm_typing_capture(uint16_t keycode, keyrecord_t *record);
 

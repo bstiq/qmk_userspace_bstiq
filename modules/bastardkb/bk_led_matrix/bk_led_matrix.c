@@ -230,7 +230,10 @@ void keyboard_post_init_bk_led_matrix(void) {
  * The trackball animation goes behind the layer animation or stack, so a held
  * layer keeps showing while the ball moves, and takes the typing animation's
  * place. The exception is the auto-mouse layer, which rolling the ball
- * switches on. A newly picked style previews over everything. */
+ * switches on. Once the ball has stopped, the last input wins the resting
+ * slot: typing after the ball stopped puts a typing style (not the duck) in
+ * front of the idle trackball animation until the ball moves again. A newly
+ * picked style previews over everything. */
 
 static bool strip_powered = true;
 
@@ -292,8 +295,11 @@ void housekeeping_task_bk_led_matrix(void) {
     } else if (!bklm_pointer_paint(frame) && !bklm_draw_active_modifier_names(frame)) {
         if (bklm_rolling_on_mouse_layer()) {
             bklm_draw_motion(frame);
-        } else if (!bklm_draw_layer_anim(frame) && !bklm_draw_layer_stack(frame) && !bklm_draw_motion(frame) && !bklm_motion_moving()) {
-            bklm_draw_typing(frame);
+        } else if (!bklm_draw_layer_anim(frame) && !bklm_draw_layer_stack(frame)) {
+            const bool typing_first = !bklm_motion_moving() && bklm_typing_after_motion();
+            if (typing_first || (!bklm_draw_motion(frame) && !bklm_motion_moving())) {
+                bklm_draw_typing(frame);
+            }
         }
     }
     bklm_show(frame);
