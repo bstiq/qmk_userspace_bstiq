@@ -113,6 +113,11 @@ const LM = (() => {
             this.pendX += dx, this.pendY += dy;
             this.lastMotion = now, this.seen = true;
         }
+        /* A style preview: counts as moving so the style is drawn, but feeds no
+         * counts, so nothing tilts or travels (bklm_motion_previewing). */
+        preview(now) {
+            this.lastMotion = now, this.seen = true;
+        }
         /* bklm_motion_linger: keep drawing for at least s more seconds. */
         linger(s, now) {
             this.lingerUntil = Math.max(this.lingerUntil, now + s);

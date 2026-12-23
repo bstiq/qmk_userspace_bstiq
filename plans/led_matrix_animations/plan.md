@@ -21,6 +21,10 @@ The per-animation specs already exist and are not repeated here:
 | Comet / Paint | **`int16_t mx, my`** added to `bklm_motion_t`: raw counts since the last frame, report coords (y down). Existing styles ignore them. |
 | Key | `LED_MATRIX_TYPING_NEXT` = **0x7E20** (alias `LM_TYPE`), a fixed define next to `LM_ANIM` in `introspection.h`. Shift steps backwards. 0x7E20 was never assigned (0x7E22+ were the old radial codes, so those are avoided). |
 | Block board tilings | (2026-12-23) **One fixed tiling**: a single `const` tiling in flash, generated offline with the tiler from `blocks.js`, always the same board. No backtracking on the MCU. |
+| Style preview | (2026-12-23, after Phase B) **Feeds no virtual ball.** It only keeps the new style drawn as if the ball were held still (`bklm_draw_motion`). The roll right and up tilted marbles, water and lava and ran the comet and brush to the edge. The JS sandbox does the same (`Motion.preview`). |
+| Resting slot | (2026-12-23, after Phase B) **Last input wins.** A key press, or picking a typing style, after the ball stopped puts a non-duck typing style in front of the idle trackball animation until the ball moves again. A moving or lingering trackball animation still wins; the duck never pushes idle aside. |
+| Wake threshold | (2026-12-23, after Phase B) A still ball only starts the animation after `LED_MATRIX_MODULE_MOTION_WAKE_COUNTS` (40, \|dx\|+\|dy\|) with no gap over `LED_MATRIX_MODULE_MOTION_WAKE_MS` (250); smaller jostles from typing are dropped in `bklm_motion_feed`. 40 is a guess, to tune on hardware. |
+| Default trackball style | (2026-12-23, after Phase B) **Comet** (`LED_MATRIX_MODULE_MOTION_STYLE` in `post_config.h`). |
 
 ## Architecture (reworked 2026-12-23, no features changed)
 
@@ -188,7 +192,9 @@ colony, sandpile, marbles, water, lava), then blocks (the flash tiling table).
 5. Webapp handoff `plans/led_matrix_animations/webapp-handoff.md`: get byte 9,
    child 0x08, the typing style ids/names, the 5 new trackball style ids
    (6-10) and their cycle-mask bits, and `LM_TYPE` = 0x7E20.
-6. Update `modules/bastardkb/bk_led_matrix/README.md` (new key, typing styles).
+6. ~~Update `modules/bastardkb/bk_led_matrix/README.md` (new key, typing styles).~~
+   **Skipped** (user's decision, 2026-12-23): that README only points to
+   docs.bastardkb.com, which the user updates separately.
 7. Hardware test on both halves (USB on the left and on the right).
 
 ## RAM / flash risks

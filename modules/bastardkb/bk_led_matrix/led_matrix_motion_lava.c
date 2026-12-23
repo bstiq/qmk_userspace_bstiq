@@ -24,10 +24,6 @@ typedef struct {
 static bklm_blob_t blobs[BKLM_LAVA_BLOBS];
 static uint8_t     count; /* 0 only before the first frame after boot */
 
-static int32_t lava_clamp(int32_t v, int32_t lo, int32_t hi) {
-    return v < lo ? lo : v > hi ? hi : v;
-}
-
 /* Area-weighted average; weights are Q6 areas so x * w stays in 32 bits. */
 static int32_t lava_mix(int32_t a, int32_t b, int32_t wa, int32_t wb) {
     return (a * wa + b * wb) / (wa + wb);
@@ -111,8 +107,8 @@ bool bklm_motion_lava(RGB *pixels, const bklm_motion_t *m) {
         b->vx              = (int16_t)(b->vx + (tvx - b->vx) * ease / 256);
         b->vy              = (int16_t)(b->vy + (tvy - b->vy) * ease / 256);
         const int32_t half = (int32_t)b->r * 128; /* r / 2, Q16 */
-        b->x               = lava_clamp(b->x + b->vx * (int32_t)m->dt * 32 / 125, half, (BKLM_COLS << 16) - half);
-        b->y               = lava_clamp(b->y + b->vy * (int32_t)m->dt * 32 / 125, half, (BKLM_ROWS << 16) - half);
+        b->x               = BKLM_CONSTRAIN(b->x + b->vx * (int32_t)m->dt * 32 / 125, half, (BKLM_COLS << 16) - half);
+        b->y               = BKLM_CONSTRAIN(b->y + b->vy * (int32_t)m->dt * 32 / 125, half, (BKLM_ROWS << 16) - half);
     }
     lava_merge();
     if (tilt) {
@@ -129,9 +125,9 @@ bool bklm_motion_lava(RGB *pixels, const bklm_motion_t *m) {
                 const int32_t dx = x * 256 + 128 - blobs[i].x / 256, dy = y * 256 + 128 - blobs[i].y / 256;
                 field += (int32_t)blobs[i].r * blobs[i].r * 256 / (dx * dx + dy * dy + 19661);
             }
-            const int32_t wax = lava_clamp((field - 179) * 255 / 154, 0, 255);
+            const int32_t wax = BKLM_CONSTRAIN((field - 179) * 255 / 154, 0, 255);
             if (!wax) continue;
-            const int32_t core = lava_clamp((field - 384) * 255 / 512, 0, 255);
+            const int32_t core = BKLM_CONSTRAIN((field - 384) * 255 / 512, 0, 255);
             const RGB     c    = {.r = 255, .g = (uint8_t)(50 + 150 * core / 255), .b = (uint8_t)(20 * core / 255)};
             *bklm_px(pixels, x, y) = bklm_scale(c, (uint32_t)wax * m->fade / 255);
         }

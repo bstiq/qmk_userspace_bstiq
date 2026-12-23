@@ -96,6 +96,12 @@ void bklm_line(RGB *pixels, int32_t x0, int32_t y0, int32_t x1, int32_t y1, RGB 
     }
 }
 
+uint8_t bklm_centre_hue(uint8_t x, uint8_t y) {
+    const int32_t dx = (2 * x + 1 - BKLM_COLS) * 128; /* Q8, cell centre to panel centre */
+    const int32_t dy = (2 * y + 1 - BKLM_ROWS) * 128;
+    return (uint8_t)(bklm_isqrt((uint32_t)(dx * dx + dy * dy)) / 12);
+}
+
 RGB bklm_fire(uint8_t v) {
     return (RGB){.r = bklm_sat8(v * 3), .g = v > 85 ? bklm_sat8((v - 85) * 3) : 0, .b = v > 170 ? bklm_sat8((v - 170) * 3) : 0};
 }

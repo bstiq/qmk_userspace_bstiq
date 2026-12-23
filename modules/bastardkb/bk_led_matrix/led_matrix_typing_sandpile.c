@@ -115,11 +115,7 @@ void bklm_typing_sandpile(RGB *pixels, const bklm_typing_t *t) {
         c->glow            = (uint8_t)(c->glow * 250u / (250u + t->dt)); /* ~exp(-4 dt), reaches 0 */
         for (uint8_t y = 0; y < c->h; y++) {
             RGB p = bklm_scale(sand, 153 + 51 * ((x * 7u + y * 13u) % 3)); /* fixed grain texture */
-            if (y == c->h - 1) {
-                p.r = (uint8_t)(p.r + (255 - p.r) * c->glow / 255);
-                p.g = (uint8_t)(p.g + (255 - p.g) * c->glow / 255);
-                p.b = (uint8_t)(p.b + (255 - p.b) * c->glow / 255);
-            }
+            if (y == c->h - 1) p = bklm_towards_white(p, c->glow);
             *bklm_px(pixels, x, y) = p;
         }
     }

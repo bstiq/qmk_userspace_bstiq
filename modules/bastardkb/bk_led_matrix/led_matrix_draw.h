@@ -54,6 +54,11 @@ static inline RGB bklm_whitish(RGB c) {
     return (RGB){.r = (uint8_t)((255 + c.r) / 2), .g = (uint8_t)((255 + c.g) / 2), .b = (uint8_t)((255 + c.b) / 2)};
 }
 
+/* c moved amount/255 of the way to white. */
+static inline RGB bklm_towards_white(RGB c, uint8_t amount) {
+    return (RGB){.r = (uint8_t)(c.r + (255 - c.r) * amount / 255), .g = (uint8_t)(c.g + (255 - c.g) * amount / 255), .b = (uint8_t)(c.b + (255 - c.b) * amount / 255)};
+}
+
 /* Scales the whole panel to level/255, e.g. by m->fade for a style that draws
  * at full brightness. */
 void bklm_dim(RGB *pixels, uint8_t level);
@@ -65,6 +70,10 @@ void bklm_splat(RGB *pixels, int32_t x_q8, int32_t y_q8, RGB c, uint8_t level, b
 
 /* Splats along a segment between Q8 points, two dots per cell, each at level/2. */
 void bklm_line(RGB *pixels, int32_t x0, int32_t y0, int32_t x1, int32_t y1, RGB c, uint8_t level);
+
+/* Hue for a cell's distance from the panel centre, a 12th of a turn per cell,
+ * so the corners don't wrap back to the centre's hue. */
+uint8_t bklm_centre_hue(uint8_t x, uint8_t y);
 
 /* Black -> red -> yellow -> white as v goes 0..255. */
 RGB bklm_fire(uint8_t v);

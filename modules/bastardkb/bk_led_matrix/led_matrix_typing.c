@@ -8,9 +8,7 @@
 
 uint8_t bklm_typing_style;
 
-/* The last press, or the last time a style was picked: either one puts the
- * typing style in front of an idle trackball animation. */
-static uint32_t bklm_last_press_ms;
+static uint32_t bklm_last_press_ms; /* last press, or last style pick */
 
 /* Every style: a new one is one line here, its enum value, its painter's
  * prototype and its SRC line. */

@@ -8,14 +8,14 @@ to off. Fast typing fills the board, slow typing lights part of it.
 
 ## Behaviour
 
-1. **Tiling, on start.** Cover all 12x16 cells with the 7 tetromino types in
-   every distinct rotation, with no two edge-touching pieces of the same type.
-   The sandbox does this with randomised backtracking (fill the first empty cell
-   in reading order, try orientations in random order), retrying until it
-   succeeds. That gives 48 pieces.
+1. **Tiling.** One fixed tiling of all 12x16 cells: 48 pieces of the 7
+   tetromino types in every distinct rotation, no two edge-touching pieces of
+   the same type. The C port keeps it as a `const` table in flash, so every
+   start shows the same board. (The sandbox retiles at random on start with
+   randomised backtracking; that generator was not kept.)
 2. **Press.** Light a random piece that is dark (age >= FADE) by setting its age
    to 0. If none is dark, relight the oldest.
-3. **Each frame.** Every piece's age += dt.
+3. **Each frame.** Every piece's age += dt, capped at FADE (dark).
 4. **Draw** a piece with age < FADE:
    - age < FLASH: white blending into the piece colour, `c = 255 + (colour - 255) * age/FLASH`
    - after: `colour * (1 - (1 - left)^2)` with `left = 1 - (age - FLASH)/(FADE - FLASH)`
@@ -31,13 +31,13 @@ to off. Fast typing fills the board, slow typing lights part of it.
 
 ## State and RAM
 
-- Owner map: 192 cells -> piece index (uint8): 192 B.
-- Per piece: type (uint8) + age. Store the press time as uint16 ms instead of an
-  age: 48 x 3 B.
+- Flash: owner map, 192 cells -> piece index (uint8), and piece type per
+  piece (48 B), both `const`.
+- RAM: per piece, age in ms as uint16, capped at FADE so a timer wrap can't
+  relight it: 48 x 2 = 96 B.
 
 ## C notes
 
 - **Decided (2026-12-23): one fixed tiling.** Generate a single tiling offline
   with the sandbox's tiler (node) and store it as a `const` table in flash;
-  every start shows the same board. No backtracking on the MCU. This overrides
-  behaviour rule 1 (the JS retiles at random on start).
+  every start shows the same board. No backtracking on the MCU.

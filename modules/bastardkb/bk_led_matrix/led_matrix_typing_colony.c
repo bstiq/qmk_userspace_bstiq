@@ -76,11 +76,7 @@ void bklm_typing_colony(RGB *pixels, const bklm_typing_t *t) {
             life[i] = 0;
             continue;
         }
-        /* Rings of colour: hue is a 12th of a turn per cell from the panel
-         * centre, so the corners don't wrap back to the centre's hue. */
-        const int32_t dx  = (2 * (i % BKLM_COLS) + 1 - BKLM_COLS) * 128; /* Q8, cell centre to panel centre */
-        const int32_t dy  = (2 * (i / BKLM_COLS) + 1 - BKLM_ROWS) * 128;
-        const RGB     hue = hsv_to_rgb((HSV){.h = (uint8_t)(bklm_isqrt((uint32_t)(dx * dx + dy * dy)) / 12), .s = 255, .v = 255});
+        const RGB hue = hsv_to_rgb((HSV){.h = bklm_centre_hue(i % BKLM_COLS, i / BKLM_COLS), .s = 255, .v = 255});
         if (age[i] > life_ms(i)) {
             pixels[i] = bklm_scale(hue, 153 * (uint32_t)(end - age[i]) / BKLM_COLONY_DIE_MS); /* 0.6, fading out */
         } else if (age[i] < BKLM_COLONY_BORN_MS) {

@@ -50,8 +50,7 @@ void bklm_typing_pulse(RGB *pixels, const bklm_typing_t *t) {
                 const int32_t off = d > r ? d - r : r - d;
                 if (off < w) lv += 255 * (w - off) / w * (BKLM_PULSE_MAX - r) / BKLM_PULSE_MAX;
             }
-            /* Hue d / 12 of a turn, so the corners don't wrap back to the centre's hue. */
-            if (lv > 0) *bklm_px(pixels, x, y) = bklm_scale(hsv_to_rgb((HSV){.h = (uint8_t)(d / 12), .s = 255, .v = 255}), (uint32_t)MIN(lv, 255));
+            if (lv > 0) *bklm_px(pixels, x, y) = bklm_scale(hsv_to_rgb((HSV){.h = bklm_centre_hue(x, y), .s = 255, .v = 255}), (uint32_t)MIN(lv, 255));
         }
     }
 }

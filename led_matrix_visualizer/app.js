@@ -76,8 +76,9 @@
     };
 
     function autoRoll(dt) {
-        const mode = t < previewUntil ? 'line' : $('auto').value, v = +$('autoSpeed').value;
-        if (mode === 'line') feed(v * dt, -v / 2 * dt); // the preview's virtual ball: right and up
+        if (t < previewUntil) return motion.preview(t);
+        const mode = $('auto').value, v = +$('autoSpeed').value;
+        if (mode === 'line') feed(v * dt, -v / 2 * dt); // right and up
         else if (mode === 'circle') feed(Math.cos(t * Math.PI) * v * dt, Math.sin(t * Math.PI) * v * dt);
         else if (mode === 'wiggle') feed(Math.sign(Math.sin(t * Math.PI * 1.5)) * v * dt, 0);
     }

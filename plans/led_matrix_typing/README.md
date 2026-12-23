@@ -67,16 +67,16 @@ any EEPROM or wire-format impact (none expected).
 
 | Animation | Brief | JS | Ported |
 |---|---|---|---|
-| Block board | [blocks.md](blocks.md) | `animations/blocks.js` | no |
-| Campfire | [campfire.md](campfire.md) | `animations/campfire.js` | no |
-| Seismograph | [seismograph.md](seismograph.md) | `animations/seismograph.js` | no |
-| Raindrops on glass | [raindrops.md](raindrops.md) | `animations/raindrops.js` | no |
-| Piano roll | [pianoroll.md](pianoroll.md) | `animations/pianoroll.js` | no |
-| Pulse | [pulse.md](pulse.md) | `animations/pulse.js` | no |
-| Pixel scatter | [scatter.md](scatter.md) | `animations/scatter.js` | no |
-| Wave | [wave.md](wave.md) | `animations/wave.js` | no |
-| Cell colony | [colony.md](colony.md) | `animations/colony.js` | no |
-| Sand pile | [sandpile.md](sandpile.md) | `animations/sandpile.js` | no |
+| Block board | [blocks.md](blocks.md) | `animations/blocks.js` | yes |
+| Campfire | [campfire.md](campfire.md) | `animations/campfire.js` | yes |
+| Seismograph | [seismograph.md](seismograph.md) | `animations/seismograph.js` | yes |
+| Raindrops on glass | [raindrops.md](raindrops.md) | `animations/raindrops.js` | yes |
+| Piano roll | [pianoroll.md](pianoroll.md) | `animations/pianoroll.js` | yes |
+| Pulse | [pulse.md](pulse.md) | `animations/pulse.js` | yes |
+| Pixel scatter | [scatter.md](scatter.md) | `animations/scatter.js` | yes |
+| Wave | [wave.md](wave.md) | `animations/wave.js` | yes |
+| Cell colony | [colony.md](colony.md) | `animations/colony.js` | yes |
+| Sand pile | [sandpile.md](sandpile.md) | `animations/sandpile.js` | yes |
 
 Pool sizes in the briefs assume 200 WPM (~17 presses/s) as the fastest typing
 to look right; past a full pool, drop new items or recycle the oldest.

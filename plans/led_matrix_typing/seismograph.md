@@ -11,7 +11,8 @@ press kicks the pen; it rings briefly and settles back to the middle.
 1. **Kick.** Per press: `v += ±rand(90..150)` (random sign), times 1.6 for Enter.
 2. **Pen spring.** Offset `x` from the middle in cells. Substeps of at most 5 ms:
    `v += (-1000*x - 10*v) * h; x = clamp(x + v*h, -5.5, 5.5)`.
-   About 5 Hz, settling in roughly 0.2 s.
+   About 5 Hz, settling in roughly 0.8–1 s (damping 10/s: the swing halves
+   every ~0.14 s).
 3. **Trace.** Record `(t, x)` every frame. Drop samples once `(t_now - t_sample) * SCROLL > 16`.
 4. **Draw.**
    - The centre line: `line(6, 0, 6, 16)` in the layer colour at level 0.12.

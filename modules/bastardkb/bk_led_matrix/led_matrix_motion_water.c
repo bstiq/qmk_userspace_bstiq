@@ -53,11 +53,7 @@ bool bklm_motion_water(RGB *pixels, const bklm_motion_t *m) {
     for (uint8_t x = 0; x < BKLM_COLS; x++) {
         /* Fast surface cells turn white like foam: fully at 3.3 rows/s. */
         const uint8_t foam = bklm_sat8((uint32_t)(v[x] < 0 ? -v[x] : v[x]) / 857);
-        const RGB     top  = {
-            .r = (uint8_t)(color.r + (255 - color.r) * foam / 255),
-            .g = (uint8_t)(color.g + (255 - color.g) * foam / 255),
-            .b = (uint8_t)(color.b + (255 - color.b) * foam / 255),
-        };
+        const RGB     top  = bklm_towards_white(color, foam);
         const int32_t level = BKLM_WATER_BASE + h[x];
         for (uint8_t y = 0; y < BKLM_ROWS; y++) {
             const int32_t above = level - (int32_t)y * BKLM_WATER_ONE; /* water from this cell's bottom up */

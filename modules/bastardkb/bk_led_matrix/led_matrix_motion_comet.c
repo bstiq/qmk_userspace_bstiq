@@ -72,7 +72,7 @@ bool bklm_motion_comet(RGB *pixels, const bklm_motion_t *m) {
         const uint32_t left = (uint32_t)(BKLM_COMET_TAIL - b->age) * 255 / BKLM_COMET_TAIL;
         const uint32_t l2   = left * left / 255;
         /* Whiter near the head. */
-        const RGB tc = {.r = (uint8_t)(c.r + (255 - c.r) * l2 / 255), .g = (uint8_t)(c.g + (255 - c.g) * l2 / 255), .b = (uint8_t)(c.b + (255 - c.b) * l2 / 255)};
+        const RGB tc = bklm_towards_white(c, (uint8_t)l2);
         bklm_line(pixels, bklm_comet_q8(a->x), bklm_comet_q8(a->y), bklm_comet_q8(b->x), bklm_comet_q8(b->y), tc, (uint8_t)(l2 * m->fade / 255));
     }
 
