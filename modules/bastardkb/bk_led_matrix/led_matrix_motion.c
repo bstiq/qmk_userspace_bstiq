@@ -44,6 +44,11 @@ static const struct {
     [BKLM_MOTION_ASTEROIDS] = {"asteroids", bklm_motion_asteroids},
     [BKLM_MOTION_MATRIX]    = {"matrix", bklm_motion_matrix},
     [BKLM_MOTION_TETRIS]    = {"tetris", bklm_motion_tetris},
+    [BKLM_MOTION_MARBLES]   = {"marbles", bklm_motion_marbles},
+    [BKLM_MOTION_WATER]     = {"water", bklm_motion_water},
+    [BKLM_MOTION_LAVA]      = {"lava", bklm_motion_lava},
+    [BKLM_MOTION_COMET]     = {"comet", bklm_motion_comet},
+    [BKLM_MOTION_PAINT]     = {"paint", bklm_motion_paint},
 };
 
 __attribute__((weak)) bool bklm_motion_user(uint8_t index, RGB *pixels, const bklm_motion_t *m) {
@@ -152,19 +157,8 @@ void bklm_motion_style_load(void) {
 static uint32_t bklm_preview_start, bklm_preview_ms;
 static uint32_t bklm_linger_start, bklm_linger_ms;
 
-/* Time left of a span of *ms from start; a finished span is cleared, so it
- * cannot come back when the timer wraps. */
-static uint32_t bklm_left(uint32_t start, uint32_t *ms) {
-    const uint32_t elapsed = timer_elapsed32(start);
-    if (elapsed >= *ms) {
-        *ms = 0;
-        return 0;
-    }
-    return *ms - elapsed;
-}
-
 void bklm_motion_linger(uint32_t ms) {
-    if (ms > bklm_left(bklm_linger_start, &bklm_linger_ms)) {
+    if (ms > bklm_time_left(bklm_linger_start, &bklm_linger_ms)) {
         bklm_linger_start = timer_read32();
         bklm_linger_ms    = ms;
     }
@@ -212,11 +206,11 @@ static bool bklm_moving_window(void) {
 }
 
 static bool bklm_lingering(void) {
-    return bklm_seen && bklm_left(bklm_linger_start, &bklm_linger_ms) > 0;
+    return bklm_seen && bklm_time_left(bklm_linger_start, &bklm_linger_ms) > 0;
 }
 
 bool bklm_motion_previewing(void) {
-    return bklm_left(bklm_preview_start, &bklm_preview_ms) > 0;
+    return bklm_time_left(bklm_preview_start, &bklm_preview_ms) > 0;
 }
 
 bool bklm_motion_moving(void) {
@@ -275,7 +269,9 @@ bool bklm_draw_motion(RGB *pixels) {
         bklm_vel_x += (int32_t)((int64_t)bklm_pending_x * 1000 / gap - bklm_vel_x) / 2;
         bklm_vel_y += (int32_t)((int64_t)bklm_pending_y * 1000 / gap - bklm_vel_y) / 2;
     }
-    bklm_pending_x = 0;
+    const int16_t mx = (int16_t)BKLM_CONSTRAIN(bklm_pending_x, INT16_MIN, INT16_MAX);
+    const int16_t my = (int16_t)BKLM_CONSTRAIN(bklm_pending_y, INT16_MIN, INT16_MAX);
+    bklm_pending_x   = 0;
     bklm_pending_y = 0;
 
     if (!bklm_motion_active()) {
@@ -305,7 +301,7 @@ bool bklm_draw_motion(RGB *pixels) {
     }
     /* A lingering style fades over the end of its linger instead. */
     if (!bklm_idle_enabled() && bklm_lingering()) {
-        const uint32_t left       = bklm_left(bklm_linger_start, &bklm_linger_ms);
+        const uint32_t left       = bklm_time_left(bklm_linger_start, &bklm_linger_ms);
         const uint32_t fade_after = left >= LED_MATRIX_MODULE_MOTION_FADE_MS ? 255 : 255 * left / LED_MATRIX_MODULE_MOTION_FADE_MS;
         fade                      = MAX(bklm_moving_window() ? fade : 0, fade_after);
     }
@@ -313,6 +309,8 @@ bool bklm_draw_motion(RGB *pixels) {
     const bklm_motion_t m = {
         .vx       = vx,
         .vy       = vy,
+        .mx       = mx,
+        .my       = my,
         .dir_x    = bklm_dir_x,
         .dir_y    = bklm_dir_y,
         .speed    = speed,

@@ -10,7 +10,7 @@ from the moment the user gives a prompt to final handoff.
 - **Repo type**: QMK userspace (C firmware, custom modules, keymaps)
 - **Build tool**: `qmk compile` / `compile_all_keymaps.sh`
   - From the Windows-side session, compile through WSL:
-    `wsl.exe -d Ubuntu -- bash -lc "cd ~/qmk_userspace_private && qmk compile -kb <kb> -km <km>"`
+    `wsl.exe -d Ubuntu -- bash -lc "cd ~/qmk_userspace_bstiq && qmk compile -kb <kb> -km <km>"`
   - QMK firmware checkout is `~/bastardkb-qmk`; `.build/*.map` there confirms what got linked
   - `$` in commands sent through `wsl.exe` from Git Bash gets mangled: put multi-step checks in a script under the scratchpad and run `wsl.exe -d Ubuntu -- bash -l /mnt/c/.../script.sh` from PowerShell
   - Don't grep recursively from Bash over `\\wsl.localhost` paths (it hangs); use the Grep tool or run it inside WSL
@@ -106,7 +106,9 @@ Give it the base commit, the changed files, and the `-kb`/`-km` to compile.
 
 1. It measures added code lines with `scripts/loc_delta.sh <base>` (no blanks, no comments)
 2. It cuts toward **at least 30% fewer** of those lines, applies the edits, compiles, and measures again
-3. 30% is a target: a file that misses it needs a stated reason. No golfing to hit the number
+3. 30% is a target: a file that misses it needs a stated reason. No golfing to hit the number.
+   Stubs and one-line wiring (enum values, prototypes, table entries, `SRC` lines) don't count
+   towards it: report them separately
 4. Review its diff. Revert any cut that hurts readability or changes behaviour, then recompile
 5. Put its numbers in the handoff: `baseline → after (−P%)`, per file, plus rejected cuts
 

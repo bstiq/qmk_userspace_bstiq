@@ -20,7 +20,7 @@
 #include QMK_KEYBOARD_H
 
 #include "led_matrix.h"
-#include "led_matrix_duck.h"
+#include "led_matrix_typing.h"
 #include "led_matrix_layers.h"
 #include "led_matrix_mods.h"
 #include "led_matrix_pointer.h"
@@ -57,11 +57,21 @@ void process_records_bk_led_matrix_note_last_input(uint16_t keycode, keyrecord_t
 
 bool process_record_bk_led_matrix(uint16_t keycode, keyrecord_t *record) {
     process_records_bk_led_matrix_note_last_input(keycode, record);
+    const bool backwards = get_mods() & MOD_MASK_SHIFT;
     if (keycode == LED_MATRIX_ANIMATION_NEXT) {
         if (record->event.pressed) {
-            bklm_motion_style_set(bklm_motion_cycle_next(bklm_motion_style, get_mods() & MOD_MASK_SHIFT), true);
+            bklm_motion_style_set(bklm_motion_cycle_next(bklm_motion_style, backwards), true);
         }
         return false;
+    }
+    if (keycode == LED_MATRIX_TYPING_NEXT) {
+        if (record->event.pressed) {
+            bklm_typing_style_set((bklm_typing_style + (backwards ? BKLM_TYPING_STYLE_COUNT - 1 : 1)) % BKLM_TYPING_STYLE_COUNT, true);
+        }
+        return false;
+    }
+    if (record->event.pressed) {
+        bklm_typing_capture(keycode, record);
     }
     return true;
 }
@@ -120,6 +130,12 @@ static void bklm_sync_handler(uint8_t in_len, const void *in_data, uint8_t out_l
         if (msg->style != bklm_motion_style) {
             bklm_motion_style_set(msg->style, !first);
         }
+        if (msg->typing_style != bklm_typing_style) {
+            bklm_typing_style_set(msg->typing_style, !first);
+        }
+        for (uint8_t i = 0; i < MIN(msg->n_presses, ARRAY_SIZE(msg->presses)); i++) {
+            bklm_typing_press(msg->presses[i]);
+        }
         // Follow the settings at once; save them only when the USB half saved,
         // not because this half just powered on next to different values.
         bklm_config_adopt(msg->off_s, msg->dim_s, msg->idle_cfg, msg->cycle_mask);
@@ -141,21 +157,32 @@ static void bklm_sync_task(void) {
     static bklm_sync_t sent;
     static uint32_t    last_sent;
     const uint32_t     elapsed = timer_elapsed32(last_sent);
-    const bklm_sync_t  msg     = {
+    bklm_sync_t        msg     = {
 #ifdef COMMUNITY_MODULE_BK_POINTING_DEVICE_ENABLE
         .mode = bkpd_mode_get_active_id(),
 #endif
-        .activity   = bklm_activity,
-        .style      = bklm_motion_style,
-        .off_s      = bklm_off_s,
-        .dim_s      = bklm_dim_s,
-        .save_seq   = bklm_save_seq,
-        .idle_cfg   = bklm_idle_cfg,
-        .cycle_mask = bklm_cycle_mask,
-        .dx         = (int16_t)BKLM_CONSTRAIN(bklm_motion_x, INT16_MIN, INT16_MAX),
-        .dy         = (int16_t)BKLM_CONSTRAIN(bklm_motion_y, INT16_MIN, INT16_MAX),
+        .activity     = bklm_activity,
+        .style        = bklm_motion_style,
+        .typing_style = bklm_typing_style,
+        .off_s        = bklm_off_s,
+        .dim_s        = bklm_dim_s,
+        .save_seq     = bklm_save_seq,
+        .idle_cfg     = bklm_idle_cfg,
+        .cycle_mask   = bklm_cycle_mask,
+        .dx           = (int16_t)BKLM_CONSTRAIN(bklm_motion_x, INT16_MIN, INT16_MAX),
+        .dy           = (int16_t)BKLM_CONSTRAIN(bklm_motion_y, INT16_MIN, INT16_MAX),
     };
-    const bool changed = memcmp(&msg, &sent, offsetof(bklm_sync_t, dx)) != 0;
+    // Presses wait here until delivered, so a failed send loses none. They
+    // can't count on the memcmp: two identical batches would compare equal.
+    static bklm_press_t outbox[ARRAY_SIZE(msg.presses)];
+    static uint8_t      n_out;
+    if (n_out == 0) {
+        n_out = bklm_typing_take(outbox, ARRAY_SIZE(outbox));
+    }
+    msg.n_presses = n_out;
+    memcpy(msg.presses, outbox, sizeof(outbox));
+
+    const bool changed = memcmp(&msg, &sent, offsetof(bklm_sync_t, dx)) != 0 || n_out;
     const bool moving  = bklm_motion_x != 0 || bklm_motion_y != 0;
 
     // Changes go out at once, motion in batches, a refresh every SYNC_MS;
@@ -168,7 +195,8 @@ static void bklm_sync_task(void) {
     failed    = !transaction_rpc_send(RPC_ID_LED_MATRIX_SYNC, sizeof(msg), &msg);
     last_sent = timer_read32();
     if (!failed) {
-        sent = msg;
+        sent  = msg;
+        n_out = 0;
         bklm_motion_x -= msg.dx;
         bklm_motion_y -= msg.dy;
     }
@@ -182,6 +210,7 @@ static bool bklm_on_panel_half(void) {
 void keyboard_post_init_bk_led_matrix(void) {
     bklm_last_input_ms = timer_read32();
     bklm_motion_style_load();
+    bklm_typing_style_load();
     bklm_config_load();
     transaction_register_rpc(RPC_ID_LED_MATRIX_SYNC, bklm_sync_handler);
     if (bklm_on_panel_half()) {
@@ -195,12 +224,13 @@ void keyboard_post_init_bk_led_matrix(void) {
  * The indicators are mutually exclusive, most urgent first: each returns false
  * when it has nothing to say and the next one gets the frame. A pointer mode,
  * a held modifier and the layer stack each fill the panel on their own, so
- * layering them would only cut holes in one another. The duck is last because
- * it is the resting state, not an indicator.
+ * layering them would only cut holes in one another. The typing animation (the
+ * duck by default) is last because it is the resting state, not an indicator.
  *
  * The trackball animation goes behind the layer animation or stack, so a held
- * layer keeps showing while the ball moves, and takes the duck's place. The
- * exception is the auto-mouse layer, which rolling the ball switches on. */
+ * layer keeps showing while the ball moves, and takes the typing animation's
+ * place. The exception is the auto-mouse layer, which rolling the ball
+ * switches on. A newly picked style previews over everything. */
 
 static bool strip_powered = true;
 
@@ -247,7 +277,8 @@ void housekeeping_task_bk_led_matrix(void) {
     strip_powered = true;
     bklm_set_idle_brightness_divisor(idle_ms >= bklm_dim_ms() ? 2 : 1);
 
-    const bool fast = bklm_motion_active() || bklm_pointer_anim_active(bklm_pointer_mode());
+    // Typing styles other than the duck animate at the motion rate.
+    const bool fast = bklm_motion_active() || bklm_typing_style != BKLM_TYPING_DUCK || bklm_pointer_anim_active(bklm_pointer_mode());
     if (timer_elapsed32(last_update) < (fast ? LED_MATRIX_MODULE_MOTION_REFRESH_MS : LED_MATRIX_MODULE_REFRESH_MS)) {
         return;
     }
@@ -256,11 +287,13 @@ void housekeeping_task_bk_led_matrix(void) {
     memset(frame, 0, sizeof(frame));
     if (bklm_motion_previewing()) {
         bklm_draw_motion(frame);
+    } else if (bklm_typing_previewing()) {
+        bklm_draw_typing(frame);
     } else if (!bklm_pointer_paint(frame) && !bklm_draw_active_modifier_names(frame)) {
         if (bklm_rolling_on_mouse_layer()) {
             bklm_draw_motion(frame);
         } else if (!bklm_draw_layer_anim(frame) && !bklm_draw_layer_stack(frame) && !bklm_draw_motion(frame) && !bklm_motion_moving()) {
-            bklm_draw_swimming_duck(frame);
+            bklm_draw_typing(frame);
         }
     }
     bklm_show(frame);

@@ -10,5 +10,5 @@
 
 // Required: QMK only generates eeconfig_read/update_bk_led_matrix_datablock
 // when this size is set, and led_matrix_config.c / led_matrix_motion.c call them.
-// Motion style at offset 0, timeouts/idle/cycle mask at 1..5.
+// Motion style at offset 0, timeouts/idle/cycle mask at 1..5, typing style at 6.
 #define EECONFIG_MODULE_BK_LED_MATRIX_DATA_SIZE 8

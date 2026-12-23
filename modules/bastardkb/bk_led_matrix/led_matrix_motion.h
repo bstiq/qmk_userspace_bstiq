@@ -20,6 +20,11 @@ typedef enum {
     BKLM_MOTION_ASTEROIDS, /* the arcade game: a fixed ship you rotate */
     BKLM_MOTION_MATRIX,    /* Matrix rain (not reactive) */
     BKLM_MOTION_TETRIS,    /* Tetris playing itself (not reactive) */
+    BKLM_MOTION_MARBLES,   /* marbles rolling round a tray the ball tilts */
+    BKLM_MOTION_WATER,     /* a water level that sloshes as the ball tilts it */
+    BKLM_MOTION_LAVA,      /* lava lamp blobs drifting the way the ball tilts */
+    BKLM_MOTION_COMET,     /* a comet steered by the ball, with a tail */
+    BKLM_MOTION_PAINT,     /* a brush the ball moves, leaving a fading trail */
     /* New styles go at the end: the saved choice is this enum's value. */
     BKLM_MOTION_STYLE_COUNT,
     /* The keymap's own styles, LED_MATRIX_MODULE_MOTION_USER_COUNT of them,
@@ -51,6 +56,7 @@ void bklm_motion_style_set(uint8_t style, bool preview);
 
 typedef struct {
     int32_t  vx, vy;       /* smoothed velocity, counts per second, panel coords (y up) */
+    int16_t  mx, my;       /* raw counts since the previous frame, REPORT coords (y down) */
     int16_t  dir_x, dir_y; /* last good direction, unit vector * 127, panel coords */
     uint32_t speed;        /* |velocity|, counts per second */
     uint8_t  norm;         /* speed as 0..255 of LED_MATRIX_MODULE_MOTION_FULL_SPEED */
@@ -93,6 +99,11 @@ bool bklm_motion_ocean(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_asteroids(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_matrix(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_tetris(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_marbles(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_water(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_lava(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_comet(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_paint(RGB *pixels, const bklm_motion_t *m);
 
 /* The keymap's styles: paints user style index (0..USER_COUNT-1), like the
  * painters above. */

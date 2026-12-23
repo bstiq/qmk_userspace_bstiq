@@ -37,6 +37,7 @@ to off. Fast typing fills the board, slow typing lights part of it.
 
 ## C notes
 
-- Backtracking on the MCU needs recursion depth up to 48 plus retries. Cheaper
-  options are fine: a handful of tilings generated offline and stored in flash,
-  picked at random on start. Ask the user before choosing.
+- **Decided (2026-12-23): one fixed tiling.** Generate a single tiling offline
+  with the sandbox's tiler (node) and store it as a `const` table in flash;
+  every start shows the same board. No backtracking on the MCU. This overrides
+  behaviour rule 1 (the JS retiles at random on start).

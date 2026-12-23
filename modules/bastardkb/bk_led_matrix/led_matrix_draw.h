@@ -62,3 +62,17 @@ void bklm_dim(RGB *pixels, uint8_t level);
  * moving by less than a cell still moves visibly. Wraps when wrap is set,
  * otherwise drops what falls off the panel. */
 void bklm_splat(RGB *pixels, int32_t x_q8, int32_t y_q8, RGB c, uint8_t level, bool wrap);
+
+/* Splats along a segment between Q8 points, two dots per cell, each at level/2. */
+void bklm_line(RGB *pixels, int32_t x0, int32_t y0, int32_t x1, int32_t y1, RGB c, uint8_t level);
+
+/* Black -> red -> yellow -> white as v goes 0..255. */
+RGB bklm_fire(uint8_t v);
+
+/* How many whole fixed steps of step_ms a sim runs this frame; *acc_ms keeps
+ * the remainder between frames. */
+uint8_t bklm_steps(uint32_t *acc_ms, uint32_t dt, uint32_t step_ms);
+
+/* Time left of a span of *ms from start; a finished span is cleared, so it
+ * cannot come back when the timer wraps. */
+uint32_t bklm_time_left(uint32_t start, uint32_t *ms);

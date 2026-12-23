@@ -21,6 +21,7 @@
 #include "led_matrix.h"
 #include "led_matrix_config.h"
 #include "led_matrix_motion.h"
+#include "led_matrix_typing.h"
 
 uint8_t bklm_off_s, bklm_dim_s;
 uint8_t bklm_idle_cfg;
@@ -128,6 +129,7 @@ bool bklm_dispatch_command(uint8_t *command_data) {
             command_data[6] = bklm_cycle_report() >> 8;
             command_data[7] = bklm_cycle_existing() & 0xFF;
             command_data[8] = bklm_cycle_existing() >> 8;
+            command_data[9] = bklm_typing_style;
             return true;
         case bklm_cmd_set_style:
             bklm_motion_style_set(value, true);
@@ -146,6 +148,9 @@ bool bklm_dispatch_command(uint8_t *command_data) {
             return true;
         case bklm_cmd_set_cycle:
             bklm_cycle_mask = value | command_data[2] << 8;
+            return true;
+        case bklm_cmd_set_typing_style:
+            bklm_typing_style_set(value, true);
             return true;
         default:
             return false;

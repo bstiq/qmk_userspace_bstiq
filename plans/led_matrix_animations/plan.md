@@ -16,10 +16,11 @@ The per-animation specs already exist and are not repeated here:
 | Where typing shows | **Replaces the duck.** The resting slot (after layer anim/stack and trackball motion) draws the selected typing style. The duck becomes typing style 0, the default, so nothing changes until the key is pressed. |
 | Storage | Typing style in **EEPROM datablock byte 6** (free; bytes 0-5 unchanged, nothing moves), stored +1 like the trackball style, saved when it changes. |
 | Webapp | **HID too**: `bklm_cmd_get` reply gains byte 9 = typing style; new child `0x08 bklm_cmd_set_typing_style`. This is a wire-format change, so it gets a webapp handoff doc. |
-| Piano roll column | **Physical column**, `record->event.key.col` mapped across both halves to 0..11, so it works on any layout. |
+| Piano roll column | **Physical column**, `record->event.key.col` mapped across both halves to 0..11, so it works on any layout. **Spread over 0..11** (2026-12-23): `p * 11 / 9` on the Dilemma, right half mirrored; every key, Enter/Backspace and mods included, lands on its own column. Space keeps its 6-wide bar. |
+| LM_TYPE preview | (2026-12-23) **Previews like LM_ANIM**: a new typing style shows over everything for `LED_MATRIX_MODULE_MOTION_PREVIEW_MS`, also after HID child 0x08. No fake presses: a count-only style stays dark until you type. |
 | Comet / Paint | **`int16_t mx, my`** added to `bklm_motion_t`: raw counts since the last frame, report coords (y down). Existing styles ignore them. |
 | Key | `LED_MATRIX_TYPING_NEXT` = **0x7E20** (alias `LM_TYPE`), a fixed define next to `LM_ANIM` in `introspection.h`. Shift steps backwards. 0x7E20 was never assigned (0x7E22+ were the old radial codes, so those are avoided). |
-| Block board tilings | Proposed: a few tilings generated offline, stored as a `const` table in flash, one picked at random on start. No backtracking on the MCU. **Confirm with this plan.** |
+| Block board tilings | (2026-12-23) **One fixed tiling**: a single `const` tiling in flash, generated offline with the tiler from `blocks.js`, always the same board. No backtracking on the MCU. |
 
 ## Architecture (reworked 2026-12-23, no features changed)
 

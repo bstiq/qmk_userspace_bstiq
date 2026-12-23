@@ -4,9 +4,7 @@
 
 #include QMK_KEYBOARD_H
 
-#include "led_matrix_display.h"
-#include "led_matrix_duck.h"
-#include "led_matrix_draw.h"
+#include "led_matrix_typing.h"
 
 #define BKLM_DUCK_W 7
 #define BKLM_DUCK_H 5
@@ -38,20 +36,13 @@ static const char bklm_duck_sprite[BKLM_DUCK_H][BKLM_DUCK_W + 1] = {
 };
 
 /* A small duck paddling back and forth on the water, now and then stopping or
- * turning round, with a wake behind it while it swims. It is the resting state,
- * so it paints unconditionally: the composer calls it only once every
- * indicator has declined the frame. No-op when pixels is NULL. */
-void bklm_draw_swimming_duck(RGB *pixels) {
+ * turning round, with a wake behind it while it swims. Typing style 0, the
+ * default; it ignores the keys. */
+void bklm_typing_duck(RGB *pixels, const bklm_typing_t *t) {
     static int32_t  x = 2 * 256; /* Q8 column of the sprite's left edge */
     static int8_t   dir = -1;    /* -1 left, +1 right */
-    static uint32_t last, pause_ms, next_ms;
-    if (pixels == NULL) {
-        return;
-    }
-
-    const uint32_t now = timer_read32();
-    const uint32_t dt  = MIN(now - last, 200);
-    last               = now;
+    static uint32_t pause_ms, next_ms;
+    const uint32_t  now = t->now, dt = t->dt;
 
     /* Every few seconds: stop for a moment, or turn round. */
     if (next_ms > dt) {

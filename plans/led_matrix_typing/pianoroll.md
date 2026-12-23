@@ -37,8 +37,7 @@ column matching the key's column on the keyboard, coloured by that column
 
 ## C notes
 
-- **Ask the user:** the sandbox maps the keycode to a QWERTY column. In
-  firmware, the key's physical column (`record->event.key.col`, mapped across
-  both halves to 0..11) may be what "keyboard column" should mean, and it would
-  survive non-QWERTY layouts. That column (or the keycode) has to cross the
-  split to the panel half.
+- **Decided (2026-12-23): physical column.** This overrides behaviour rule 1
+  (the JS's QWERTY table). Use `press.col` (0..11, already mapped across both
+  halves and synced) for every key: Enter, Backspace and mods land on their own
+  key's column, not 11 or 0. Space keeps its 6-wide white bar on columns 3..8.

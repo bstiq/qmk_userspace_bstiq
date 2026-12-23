@@ -19,22 +19,24 @@
 
 #include "quantum.h"
 
-/* Settings changed at runtime over Argos (command 0x1B): the trackball
- * animation, the dim and off timeouts and what happens after the ball stops.
- * Argos' LED matrix storage: byte 0 the animation (led_matrix_motion.c), then
- * off and dim seconds, then the idle value + 1. */
+/* Settings changed at runtime over Argos (command 0x1B): the trackball and
+ * typing animations, the dim and off timeouts and what happens after the ball
+ * stops. Argos' LED matrix storage: byte 0 the animation (led_matrix_motion.c),
+ * then off and dim seconds, the idle value + 1, the cycle mask (2), and byte 6
+ * the typing animation (led_matrix_typing.c). */
 
 #define BKLM_TIMEOUT_MAX_S 120
 
 /* The 0x1B children: [0x90][0x1B][child][value]. */
 enum bklm_command_id {
-    bklm_cmd_get             = 0x01, /* reply: style, off s, dim s, idle, rotation (2), existing (2) */
-    bklm_cmd_set_style       = 0x02,
-    bklm_cmd_set_off_timeout = 0x03,
-    bklm_cmd_set_dim_timeout = 0x04,
-    bklm_cmd_save            = 0x05, /* writes everything but the style, which saves itself */
-    bklm_cmd_set_idle        = 0x06,
-    bklm_cmd_set_cycle       = 0x07, /* [low byte, high byte] of the rotation */
+    bklm_cmd_get              = 0x01, /* reply: style, off s, dim s, idle, rotation (2), existing (2), typing style */
+    bklm_cmd_set_style        = 0x02,
+    bklm_cmd_set_off_timeout  = 0x03,
+    bklm_cmd_set_dim_timeout  = 0x04,
+    bklm_cmd_save             = 0x05, /* writes everything but the styles, which save themselves */
+    bklm_cmd_set_idle         = 0x06,
+    bklm_cmd_set_cycle        = 0x07, /* [low byte, high byte] of the rotation */
+    bklm_cmd_set_typing_style = 0x08,
 };
 
 /* Seconds, 1..BKLM_TIMEOUT_MAX_S, or 0 for LED_MATRIX_MODULE_OFF_MS / _DIM_MS.

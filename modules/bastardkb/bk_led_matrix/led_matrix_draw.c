@@ -88,6 +88,34 @@ void bklm_splat(RGB *pixels, int32_t x_q8, int32_t y_q8, RGB c, uint8_t level, b
     }
 }
 
+void bklm_line(RGB *pixels, int32_t x0, int32_t y0, int32_t x1, int32_t y1, RGB c, uint8_t level) {
+    const int32_t dx = x1 - x0, dy = y1 - y0;
+    const int32_t n  = MAX((2 * (int32_t)bklm_isqrt((uint32_t)(dx * dx + dy * dy)) + 255) / 256, 1);
+    for (int32_t i = 0; i <= n; i++) {
+        bklm_splat(pixels, x0 + dx * i / n, y0 + dy * i / n, c, level / 2, false);
+    }
+}
+
+RGB bklm_fire(uint8_t v) {
+    return (RGB){.r = bklm_sat8(v * 3), .g = v > 85 ? bklm_sat8((v - 85) * 3) : 0, .b = v > 170 ? bklm_sat8((v - 170) * 3) : 0};
+}
+
+uint8_t bklm_steps(uint32_t *acc_ms, uint32_t dt, uint32_t step_ms) {
+    *acc_ms += dt;
+    const uint32_t n = *acc_ms / step_ms;
+    *acc_ms -= n * step_ms;
+    return (uint8_t)n;
+}
+
+uint32_t bklm_time_left(uint32_t start, uint32_t *ms) {
+    const uint32_t elapsed = timer_elapsed32(start);
+    if (elapsed >= *ms) {
+        *ms = 0;
+        return 0;
+    }
+    return *ms - elapsed;
+}
+
 void bklm_dim(RGB *pixels, uint8_t level) {
     if (level == 255) return;
     for (uint16_t i = 0; i < BKLM_COLS * BKLM_ROWS; i++) {
