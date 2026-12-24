@@ -159,7 +159,7 @@ Style names aren't sent over HID. The webapp needs its own table.
 | 2 | Ocean |
 | 3 | Asteroids |
 | 4 | Matrix |
-| 5 | Tetris |
+| 5 | Block board |
 | 6 | Marbles |
 | 7 | Water |
 | 8 | Lava |

@@ -6,7 +6,7 @@
 #include "led_matrix_motion.h"
 
 /*
- * Tetris doing T-spin doubles, over and over (not reactive), in a 10x16 well.
+ * A falling-block game doing T-spin doubles, over and over (not reactive), in a 10x16 well.
  * It plays a ten-piece cycle found by a search over this exact rule set
  * (pieces, rotations and kicks below) that ends with the well empty again.
  * Each piece follows a BFS path from the spawn point, so the T is seen
@@ -184,7 +184,7 @@ static const char bklm_tet_font[3][5][4] = {
     {"## ", "# #", "# #", "# #", "## "}, /* D */
 };
 
-bool bklm_motion_tetris(RGB *pixels, const bklm_motion_t *m) {
+bool bklm_motion_blockboard(RGB *pixels, const bklm_motion_t *m) {
     static uint8_t  state = BKLM_TET_OVER, piece, rot, path[BKLM_PATH_MAX], last_mv, next;
     static int8_t   x, y;
     static int16_t  steps, step;

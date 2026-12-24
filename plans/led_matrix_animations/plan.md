@@ -24,7 +24,7 @@ The per-animation specs already exist and are not repeated here:
 | Style preview | (2026-12-23, after Phase B) **Feeds no virtual ball.** It only keeps the new style drawn as if the ball were held still (`bklm_draw_motion`). The roll right and up tilted marbles, water and lava and ran the comet and brush to the edge. The JS sandbox does the same (`Motion.preview`). |
 | Resting slot | (2026-12-23, after Phase B) **Last input wins.** A key press, or picking a typing style, after the ball stopped puts the typing style in front of the idle trackball animation until the ball moves again. A moving or lingering trackball animation still wins. (2026-12-24: the duck too; it used to stay behind.) |
 | Wake threshold | (2026-12-23, after Phase B) A still ball only starts the animation after `LED_MATRIX_MODULE_MOTION_WAKE_COUNTS` (40, \|dx\|+\|dy\|) with no gap over `LED_MATRIX_MODULE_MOTION_WAKE_MS` (250); smaller jostles from typing are dropped in `bklm_motion_feed`. 40 is a guess, to tune on hardware. |
-| Default typing style | (2026-12-24) **Sand pile**, id 10 (`bklm_typing_style` in `led_matrix_typing.c`). It was the duck. |
+| Default typing style | (2026-12-24) **Cell colony**, id 9 (`bklm_typing_style` in `led_matrix_typing.c`). It was the duck, then briefly the sand pile. |
 | Default trackball style | (2026-12-23, after Phase B) **Comet** (`LED_MATRIX_MODULE_MOTION_STYLE` in `post_config.h`). |
 
 ## Architecture (reworked 2026-12-23, no features changed)

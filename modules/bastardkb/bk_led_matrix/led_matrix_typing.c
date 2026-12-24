@@ -6,7 +6,7 @@
 #include "led_matrix_typing.h"
 #include "led_matrix_motion.h"
 
-uint8_t bklm_typing_style = BKLM_TYPING_SANDPILE;
+uint8_t bklm_typing_style = BKLM_TYPING_COLONY;
 
 static uint32_t bklm_last_press_ms; /* last press, or last style pick */
 

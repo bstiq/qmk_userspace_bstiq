@@ -229,7 +229,7 @@ void keyboard_post_init_bk_led_matrix(void) {
  * when it has nothing to say and the next one gets the frame. A pointer mode,
  * a held modifier and the layer stack each fill the panel on their own, so
  * layering them would only cut holes in one another. The typing animation (the
- * sand pile by default) is last because it is the resting state, not an indicator.
+ * cell colony by default) is last because it is the resting state, not an indicator.
  *
  * The trackball animation goes behind the layer animation or stack, so a held
  * layer keeps showing while the ball moves, and takes the typing animation's

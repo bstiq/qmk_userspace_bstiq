@@ -19,7 +19,7 @@ typedef enum {
     BKLM_MOTION_OCEAN,     /* the sea from above: blue swells rolling the way you move */
     BKLM_MOTION_ASTEROIDS, /* the arcade game: a fixed ship you rotate */
     BKLM_MOTION_MATRIX,    /* Matrix rain (not reactive) */
-    BKLM_MOTION_TETRIS,    /* Tetris playing itself (not reactive) */
+    BKLM_MOTION_BLOCKBOARD, /* a falling-block game playing itself (not reactive) */
     BKLM_MOTION_MARBLES,   /* marbles rolling round a tray the ball tilts */
     BKLM_MOTION_WATER,     /* a water level that sloshes as the ball tilts it */
     BKLM_MOTION_LAVA,      /* lava lamp blobs drifting the way the ball tilts */
@@ -103,7 +103,7 @@ bool bklm_motion_fireworks(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_ocean(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_asteroids(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_matrix(RGB *pixels, const bklm_motion_t *m);
-bool bklm_motion_tetris(RGB *pixels, const bklm_motion_t *m);
+bool bklm_motion_blockboard(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_marbles(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_water(RGB *pixels, const bklm_motion_t *m);
 bool bklm_motion_lava(RGB *pixels, const bklm_motion_t *m);

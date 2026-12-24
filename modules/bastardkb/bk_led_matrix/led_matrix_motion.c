@@ -43,7 +43,7 @@ static const struct {
     [BKLM_MOTION_OCEAN]     = {"ocean", bklm_motion_ocean},
     [BKLM_MOTION_ASTEROIDS] = {"asteroids", bklm_motion_asteroids},
     [BKLM_MOTION_MATRIX]    = {"matrix", bklm_motion_matrix},
-    [BKLM_MOTION_TETRIS]    = {"tetris", bklm_motion_tetris},
+    [BKLM_MOTION_BLOCKBOARD] = {"block board", bklm_motion_blockboard},
     [BKLM_MOTION_MARBLES]   = {"marbles", bklm_motion_marbles},
     [BKLM_MOTION_WATER]     = {"water", bklm_motion_water},
     [BKLM_MOTION_LAVA]      = {"lava", bklm_motion_lava},

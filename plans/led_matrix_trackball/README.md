@@ -31,7 +31,7 @@ Each style is one `led_matrix_motion_<id>.c` with
    line to `bklm_motion_styles[]` in `led_matrix_motion.c`, and
    `SRC += led_matrix_motion_<id>.c` in `rules.mk`. Drawing helpers
    (`bklm_splat`, `bklm_rand`, ...) are in `led_matrix_draw.h`.
-3. Search for every other place `BKLM_MOTION_TETRIS` or `BKLM_MOTION_STYLE_COUNT`
+3. Search for every other place `BKLM_MOTION_BLOCKBOARD` or `BKLM_MOTION_STYLE_COUNT`
    appears (cycle list, introspection, webapp style list) and extend it.
    Anything the webapp receives is a wire-format change: ask the user first.
 

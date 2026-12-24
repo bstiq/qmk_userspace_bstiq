@@ -46,7 +46,7 @@ typedef enum {
     BKLM_TYPING_STYLE_COUNT
 } bklm_typing_style_t;
 
-/* Selected style; the sand pile until one is picked and saved. */
+/* Selected style; the cell colony until one is picked and saved. */
 extern uint8_t bklm_typing_style;
 
 /* Loads the saved style (datablock byte 6, stored +1 so a cleared EEPROM reads
