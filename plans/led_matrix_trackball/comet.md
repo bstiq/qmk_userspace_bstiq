@@ -1,12 +1,12 @@
 # Comet (`comet`)
 
-**Look.** A white head that moves with the ball, a soft halo in the layer
-colour around it, and a tail that fades from white to the layer colour. Once
-the ball has been still for a moment the head glides back to the centre,
+**Look.** A head that moves with the ball, a soft halo around it, and a fading
+tail. Each cell has its own fixed colour: the hue is `(x + y) / 32` of a turn,
+from the bottom left cell to the top right one. Once the ball has been still for a moment the head glides back to the centre,
 drawing its tail as it goes.
 
 **Inputs.** Raw counts per frame (`mx`, `my`, see the README), `still`, `dt`,
-`fade`, layer colour.
+`fade`.
 
 ## Behaviour
 
@@ -20,11 +20,11 @@ drawing its tail as it goes.
 4. **Linger** TAIL (0.5 s) while the head is more than 0.05 cells from the centre.
 5. **Draw:**
    - Tail: for each pair of consecutive points, with `left = 1 - age / TAIL`
-     of the newer one: `f.line` between them in the layer colour blended to
-     white by `left²`, at level `left² * fade`.
+     of the newer one: `f.line` between them in white, at level `left² * fade`.
    - Head: `bklm_splat` white at `fade`.
-   - Halo: `bklm_splat` the layer colour at `0.25 * fade`, one cell right,
+   - Halo: `bklm_splat` white at `0.25 * fade`, one cell right,
      left, up and down of the head.
+   - Tint: every cell becomes its own colour at the level just drawn.
 
 ## Tunables
 

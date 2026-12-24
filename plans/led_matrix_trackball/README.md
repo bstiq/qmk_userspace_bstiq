@@ -48,7 +48,7 @@ Each style is one `led_matrix_motion_<id>.c` with
 | `idle` | `idle` | |
 | `dt` | `dt` | s -> ms |
 | `linger(s)` | `bklm_motion_linger(ms)` | |
-| `color` | `bklm_get_active_layer_color()` | the layer colour (Water, Comet). Not in `bklm_motion_t`: call it in the painter |
+| `color` | `bklm_get_active_layer_color()` | the layer colour (Water). Not in `bklm_motion_t`: call it in the painter |
 | `mx`, `my` | `mx`, `my` | raw counts since the last frame, report coords (y **down**). See below |
 
 **Wake threshold.** A still ball only wakes the animation once it has moved

@@ -46,7 +46,7 @@ typedef enum {
     BKLM_TYPING_STYLE_COUNT
 } bklm_typing_style_t;
 
-/* Selected style; the duck until one is picked and saved. */
+/* Selected style; the sand pile until one is picked and saved. */
 extern uint8_t bklm_typing_style;
 
 /* Loads the saved style (datablock byte 6, stored +1 so a cleared EEPROM reads
@@ -59,8 +59,7 @@ void bklm_typing_style_set(uint8_t style, bool preview);
 bool bklm_typing_previewing(void);
 
 /* True when a key was pressed (or a style picked) after the ball last moved,
- * so the typing style goes in front of an idle trackball animation. Never for
- * the duck, which stays behind it as before. */
+ * so the typing style goes in front of an idle trackball animation. */
 bool bklm_typing_after_motion(void);
 
 /* Queues a key press on the USB half (process_record). */

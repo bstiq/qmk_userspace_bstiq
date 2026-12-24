@@ -6,7 +6,7 @@
 #include "led_matrix_typing.h"
 #include "led_matrix_motion.h"
 
-uint8_t bklm_typing_style;
+uint8_t bklm_typing_style = BKLM_TYPING_SANDPILE;
 
 static uint32_t bklm_last_press_ms; /* last press, or last style pick */
 
@@ -122,7 +122,7 @@ bool bklm_typing_previewing(void) {
 }
 
 bool bklm_typing_after_motion(void) {
-    return bklm_typing_style != BKLM_TYPING_DUCK && timer_elapsed32(bklm_last_press_ms) < bklm_motion_still_ms();
+    return timer_elapsed32(bklm_last_press_ms) < bklm_motion_still_ms();
 }
 
 void bklm_draw_typing(RGB *pixels) {

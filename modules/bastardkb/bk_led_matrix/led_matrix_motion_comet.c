@@ -4,11 +4,10 @@
 #include QMK_KEYBOARD_H
 
 #include "led_matrix_motion.h"
-#include "led_matrix_layers.h"
 
 /*
- * Comet: a white head moved by the ball's raw counts, with a layer-colour halo
- * and a tail fading from white to the layer colour. Once the ball rests, the
+ * Comet: a head moved by the ball's raw counts, with a halo and a fading tail.
+ * Drawn in white, then each cell is tinted with its own fixed colour. Once the ball rests, the
  * head glides back to the centre.
  */
 
@@ -66,22 +65,29 @@ bool bklm_motion_comet(RGB *pixels, const bklm_motion_t *m) {
     const int32_t dx = x - BKLM_COMET_CX, dy = y - BKLM_COMET_CY;
     if (dx * dx + dy * dy > 10 * 10) bklm_motion_linger(BKLM_COMET_TAIL); /* further than 0.05 cells from home */
 
-    const RGB c = bklm_get_active_layer_color();
+    const RGB white = {.r = 255, .g = 255, .b = 255};
     for (uint8_t i = 1; i < n; i++) {
         const bklm_comet_point_t *a = &trail[i - 1], *b = &trail[i];
         const uint32_t left = (uint32_t)(BKLM_COMET_TAIL - b->age) * 255 / BKLM_COMET_TAIL;
         const uint32_t l2   = left * left / 255;
-        /* Whiter near the head. */
-        const RGB tc = bklm_towards_white(c, (uint8_t)l2);
-        bklm_line(pixels, bklm_comet_q8(a->x), bklm_comet_q8(a->y), bklm_comet_q8(b->x), bklm_comet_q8(b->y), tc, (uint8_t)(l2 * m->fade / 255));
+        bklm_line(pixels, bklm_comet_q8(a->x), bklm_comet_q8(a->y), bklm_comet_q8(b->x), bklm_comet_q8(b->y), white, (uint8_t)(l2 * m->fade / 255));
     }
 
     const int32_t hx = bklm_comet_q8(x), hy = bklm_comet_q8(y);
-    bklm_splat(pixels, hx, hy, (RGB){.r = 255, .g = 255, .b = 255}, m->fade, false);
+    bklm_splat(pixels, hx, hy, white, m->fade, false);
     const uint8_t halo = m->fade / 4;
-    bklm_splat(pixels, hx + 256, hy, c, halo, false);
-    bklm_splat(pixels, hx - 256, hy, c, halo, false);
-    bklm_splat(pixels, hx, hy + 256, c, halo, false);
-    bklm_splat(pixels, hx, hy - 256, c, halo, false);
+    bklm_splat(pixels, hx + 256, hy, white, halo, false);
+    bklm_splat(pixels, hx - 256, hy, white, halo, false);
+    bklm_splat(pixels, hx, hy + 256, white, halo, false);
+    bklm_splat(pixels, hx, hy - 256, white, halo, false);
+
+    /* The hue runs from the bottom left corner to the top right, 8 a cell so it
+     * doesn't come back round. */
+    for (uint8_t cy = 0; cy < BKLM_ROWS; cy++) {
+        for (uint8_t cx = 0; cx < BKLM_COLS; cx++) {
+            RGB *p = bklm_px(pixels, cx, cy);
+            *p     = bklm_scale(hsv_to_rgb((HSV){.h = (cx + cy) * 8, .s = 255, .v = 255}), p->r);
+        }
+    }
     return true;
 }

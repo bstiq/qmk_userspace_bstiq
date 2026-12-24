@@ -45,3 +45,6 @@ void process_records_bk_led_matrix_note_last_input(uint16_t keycode, keyrecord_t
 /* The bk_pointing_device mode as seen by this half: local on the USB half,
  * synced from it on the other. */
 uint8_t bklm_pointer_mode(void);
+
+/* The open radial menu of bk_radimenu; draws nothing without that module. */
+void bklm_draw_radial(RGB *pixels);

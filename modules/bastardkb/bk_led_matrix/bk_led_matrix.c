@@ -39,6 +39,10 @@
 #    include "bk_pointing_modes.h"
 #endif
 
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+#    include "bk_radimenu.h"
+#endif
+
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablocks
 
 static uint32_t bklm_last_input_ms;
@@ -225,15 +229,16 @@ void keyboard_post_init_bk_led_matrix(void) {
  * when it has nothing to say and the next one gets the frame. A pointer mode,
  * a held modifier and the layer stack each fill the panel on their own, so
  * layering them would only cut holes in one another. The typing animation (the
- * duck by default) is last because it is the resting state, not an indicator.
+ * sand pile by default) is last because it is the resting state, not an indicator.
  *
  * The trackball animation goes behind the layer animation or stack, so a held
  * layer keeps showing while the ball moves, and takes the typing animation's
  * place. The exception is the auto-mouse layer, which rolling the ball
  * switches on. Once the ball has stopped, the last input wins the resting
- * slot: typing after the ball stopped puts a typing style (not the duck) in
- * front of the idle trackball animation until the ball moves again. A newly
- * picked style previews over everything. */
+ * slot: typing after the ball stopped puts the typing style in front of the
+ * idle trackball animation until the ball moves again. A newly
+ * picked style previews over all of these, and an open radial menu goes over
+ * everything, previews included. */
 
 static bool strip_powered = true;
 
@@ -263,6 +268,16 @@ void housekeeping_task_bk_led_matrix(void) {
     }
 #endif
 
+    bool menu_open = false;
+#ifdef COMMUNITY_MODULE_BK_RADIMENU_ENABLE
+    // bk_radimenu swallows the menu key and the ball's motion, so the open menu
+    // itself has to count as activity.
+    menu_open = bk_radimenu_led().state != RADIAL_LED_OFF;
+    if (menu_open) {
+        bklm_last_input_ms = timer_read32();
+    }
+#endif
+
     const uint32_t idle_ms = timer_elapsed32(bklm_last_input_ms);
 
     if (idle_ms >= bklm_off_ms()) {
@@ -281,14 +296,16 @@ void housekeeping_task_bk_led_matrix(void) {
     bklm_set_idle_brightness_divisor(idle_ms >= bklm_dim_ms() ? 2 : 1);
 
     // Typing styles other than the duck animate at the motion rate.
-    const bool fast = bklm_motion_active() || bklm_typing_style != BKLM_TYPING_DUCK || bklm_pointer_anim_active(bklm_pointer_mode());
+    const bool fast = menu_open || bklm_motion_active() || bklm_typing_style != BKLM_TYPING_DUCK || bklm_pointer_anim_active(bklm_pointer_mode());
     if (timer_elapsed32(last_update) < (fast ? LED_MATRIX_MODULE_MOTION_REFRESH_MS : LED_MATRIX_MODULE_REFRESH_MS)) {
         return;
     }
     last_update = timer_read32();
 
     memset(frame, 0, sizeof(frame));
-    if (bklm_motion_previewing()) {
+    if (menu_open) {
+        bklm_draw_radial(frame);
+    } else if (bklm_motion_previewing()) {
         bklm_draw_motion(frame);
     } else if (bklm_typing_previewing()) {
         bklm_draw_typing(frame);

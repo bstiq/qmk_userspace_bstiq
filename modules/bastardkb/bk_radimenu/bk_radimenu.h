@@ -57,6 +57,21 @@ void bk_radimenu_stop_live(void);
 bool bk_radimenu_digitizer_task(digitizer_t *state);
 #endif
 
+// What the LEDs show of the menus, the same on both halves: the per-key compass
+// here, and the panel in bk_led_matrix. The menus live on the USB half only, so
+// it works everything out and sends the whole struct. It is compared with
+// memcmp: keep it free of padding.
+enum { RADIAL_LED_OFF, RADIAL_LED_CENTRE, RADIAL_LED_AIM, RADIAL_LED_FLASH };
+typedef struct {
+    uint16_t angle; // the slot's centre, degrees clockwise from up
+    uint8_t  state, ring, slot; // slot 0xFF = none
+    uint8_t  ring_count, slot_count[2], rotation[2];
+    uint8_t  ball_angle; // clockwise from up, 256 for a full turn
+    uint8_t  ball_reach; // 0 = centre, 100 = where ring 0 starts, 200 = where ring 1 does
+} radial_led_t;
+
+radial_led_t bk_radimenu_led(void);
+
 // Called by Argos first in its RGB indicators. Returns true when it painted
 // (a menu is open or a fire is flashing), so Argos skips its own.
 bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max);

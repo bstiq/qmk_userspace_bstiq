@@ -40,7 +40,7 @@ ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 1, 3); // 1.1.3 for module datablock
 #define SLOT_COUNT 12
 #define NONE 0xFF // no menu open, no ring or slot selected
 #define HISTORY_SIZE 8
-#define PUSH_INTERVAL_MS 20 // pace of pushes that only move the ball
+#define PUSH_INTERVAL_MS 20 // pace of pushes, to the webapp or the LEDs, that only move the ball
 
 // software_id and action are only for the webapp; the firmware taps keycode.
 typedef struct {
@@ -118,14 +118,6 @@ static bool     moved;                  // x/y changed since the last push
 static pick_t   fired = {NONE, NONE};   // what the close push reports
 static uint16_t last_push;
 
-// What the LED compass shows, painted the same way on both halves. The master
-// works out the angle and sends the whole struct: the menus live on its side only.
-enum { LED_OFF, LED_CENTRE, LED_AIM, LED_FLASH };
-typedef struct {
-    uint8_t  state, ring;
-    uint16_t angle; // the slot's centre, degrees clockwise from up
-} radial_led_t;
-
 static radial_led_t led, led_sent;
 static uint16_t     flash_start;
 
@@ -149,6 +141,10 @@ static bool menu_valid(const radial_menu_t *m) {
         valid &= slots <= SLOT_COUNT && (r >= m->ring_count || slots >= 2);
     }
     return valid;
+}
+
+radial_led_t bk_radimenu_led(void) {
+    return led;
 }
 
 // The other half paints what the master sends.
@@ -210,15 +206,36 @@ static pick_t pick_before_window(void) {
     return (pick_t){NONE, NONE};
 }
 
-// Point the LED compass at a pick of the open menu; no slot lights the centre.
+// Show a pick of the open menu on the LEDs; no slot lights the compass's centre.
+// The ball is left as is.
 static void led_show(pick_t p, uint8_t state) {
-    if (p.slot == NONE) {
-        led = (radial_led_t){LED_CENTRE};
-        return;
+    const radial_menu_t *menu = &radial.menus[open_menu];
+    led.ring_count            = menu->ring_count;
+    for (uint8_t r = 0; r < RING_COUNT; r++) {
+        led.slot_count[r] = menu->rings[r].slot_count;
+        led.rotation[r]   = menu->rings[r].rotation;
     }
-    const radial_ring_t *ring = &radial.menus[open_menu].rings[p.ring];
-    led = (radial_led_t){state, p.ring, (2 * p.slot + ring->rotation) * 180 / ring->slot_count};
+    led.slot  = p.slot;
+    led.ring  = 0;
+    led.state = RADIAL_LED_CENTRE;
+    if (p.slot != NONE) {
+        led.ring  = p.ring;
+        led.state = state;
+        led.angle = (2 * p.slot + led.rotation[p.ring]) * 180 / led.slot_count[p.ring];
+    }
 }
+
+#ifdef COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
+// Only the LED matrix panel shows the ball.
+static void led_show_ball(void) {
+    const radial_menu_t *menu     = &radial.menus[open_menu];
+    const geometry_t    *g        = geometry_of(menu);
+    int32_t              distance = sqrtf((int32_t)x * x + (int32_t)y * y);
+    int32_t              reach    = distance < g->dead_zone ? distance * 100 / g->dead_zone : 100 + (distance - g->dead_zone) * 100 / g->ring_distance[0];
+    led.ball_reach                = MIN(reach, 100 * menu->ring_count);
+    led.ball_angle                = (int)(atan2f(x, -y) * 128.0f / (float)M_PI);
+}
+#endif
 
 bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
     if (keycode < RADIAL1 || keycode >= RADIAL1 + MENU_COUNT) {
@@ -236,7 +253,7 @@ bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
         current       = (pick_t){NONE, NONE};
         history_next  = 0;
         history_count = 0;
-        led           = (radial_led_t){LED_CENTRE};
+        led_show(current, RADIAL_LED_CENTRE);
         uprintf("radimenu: open %u\n", menu);
     } else {
         if (menu != open_menu) {
@@ -244,10 +261,10 @@ bool process_record_bk_radimenu(uint16_t keycode, keyrecord_t *record) {
         }
         fired = pick_before_window();
         if (fired.slot == NONE) {
-            led = (radial_led_t){LED_OFF};
+            led.state = RADIAL_LED_OFF;
             uprintf("radimenu: cancel\n");
         } else {
-            led_show(fired, LED_FLASH);
+            led_show(fired, RADIAL_LED_FLASH);
             flash_start = timer_read();
             uprintf("radimenu: fire ring %u slot %u\n", fired.ring, fired.slot);
             argos_keycode_tap(radial.menus[menu].rings[fired.ring].slots[fired.slot].keycode);
@@ -284,7 +301,7 @@ static void move(int16_t dx, int16_t dy) {
         history[history_next] = (pick_change_t){timer_read(), p};
         history_next          = (history_next + 1) % HISTORY_SIZE;
         if (history_count < HISTORY_SIZE) history_count++;
-        led_show(p, LED_AIM);
+        led_show(p, RADIAL_LED_AIM);
         pending = true;
         uprintf("radimenu: ring %u slot %u (x %d, y %d)\n", p.ring, p.slot, x, y);
     }
@@ -355,9 +372,16 @@ void housekeeping_task_bk_radimenu(void) {
     if (!is_keyboard_master()) {
         return;
     }
-    if (led.state == LED_FLASH && timer_elapsed(flash_start) >= RADIAL_FLASH_MS) {
-        led.state = LED_OFF;
+    if (led.state == RADIAL_LED_FLASH && timer_elapsed(flash_start) >= RADIAL_FLASH_MS) {
+        led.state = RADIAL_LED_OFF;
     }
+#ifdef COMMUNITY_MODULE_BK_LED_MATRIX_ENABLE
+    static uint32_t last_ball;
+    if (open_menu != NONE && timer_elapsed32(last_ball) >= PUSH_INTERVAL_MS) {
+        last_ball = timer_read32();
+        led_show_ball();
+    }
+#endif
     // A failed send is retried next tick. With the other half unplugged, each
     // send would wait for the transport timeout, so don't try.
     if (memcmp(&led, &led_sent, sizeof(led)) && is_transport_connected() && transaction_rpc_send(RPC_ID_RADIAL_SYNC, sizeof(led), &led)) {
@@ -411,10 +435,10 @@ static uint8_t compass_key(uint8_t row, uint8_t centre) {
 }
 
 bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max) {
-    if (led.state == LED_OFF) {
+    if (led.state == RADIAL_LED_OFF) {
         return false;
     }
-    hsv_t hsv = led.state == LED_FLASH ? (hsv_t){HSV_WHITE} : led.ring ? (hsv_t){RADIAL_RING1_HSV} : (hsv_t){RADIAL_RING0_HSV};
+    hsv_t hsv = led.state == RADIAL_LED_FLASH ? (hsv_t){HSV_WHITE} : led.ring ? (hsv_t){RADIAL_RING1_HSV} : (hsv_t){RADIAL_RING0_HSV};
     hsv.v     = rgb_matrix_get_val();
     rgb_t rgb = hsv_to_rgb(hsv);
     for (uint8_t i = led_min; i < led_max; i++) {
@@ -424,7 +448,7 @@ bool bk_radimenu_rgb_indicators(uint8_t led_min, uint8_t led_max) {
     for (uint8_t row = RADIAL_COMPASS_ROW; row < MATRIX_ROWS; row += MATRIX_ROWS / 2) {
         uint8_t centre = g_led_config.matrix_co[row][RADIAL_COMPASS_COL];
         if (centre == NO_LED) continue;
-        uint8_t lit = led.state == LED_CENTRE ? centre : compass_key(row, centre);
+        uint8_t lit = led.state == RADIAL_LED_CENTRE ? centre : compass_key(row, centre);
         if (lit >= led_min && lit < led_max) {
             rgb_matrix_set_color(lit, rgb.r, rgb.g, rgb.b);
         }

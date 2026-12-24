@@ -36,8 +36,8 @@ static const char bklm_duck_sprite[BKLM_DUCK_H][BKLM_DUCK_W + 1] = {
 };
 
 /* A small duck paddling back and forth on the water, now and then stopping or
- * turning round, with a wake behind it while it swims. Typing style 0, the
- * default; it ignores the keys. */
+ * turning round, with a wake behind it while it swims. Typing style 0;
+ * it ignores the keys. */
 void bklm_typing_duck(RGB *pixels, const bklm_typing_t *t) {
     static int32_t  x = 2 * 256; /* Q8 column of the sprite's left edge */
     static int8_t   dir = -1;    /* -1 left, +1 right */
